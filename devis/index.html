@@ -38,7 +38,7 @@ button,input,select,textarea{font:inherit;color:inherit}
 <header class="top">
   <div class="row">
     <img id="topLogo" alt="Logo Sofao">
-    <h1>Sofao — Logiciel de devis<small><span id="ver">Version 1.2</span> · marche sans internet · Imprimer / PDF → « Enregistrer en PDF »</small></h1>
+    <h1>Sofao — Logiciel de devis<small><span id="ver">Version 1.3</span> · marche sans internet · Imprimer / PDF → « Enregistrer en PDF »</small></h1>
     <span id="status"></span>
     <button class="btn ghost" id="btnNew" type="button">Nouveau devis</button>
     <button class="btn" id="btnPdf" type="button">Imprimer / PDF</button>
@@ -109,7 +109,8 @@ input:focus,select:focus,textarea:focus{outline:2px solid rgba(242,140,40,.45);b
     <div class="grid" style="margin-top:10px">
       <label class="f">Pertes (%)<input data-b="pertes" type="number" min="0" step="1"></label>
       <label class="f">Résistance visée<select data-b="mpa"><option value="25">25 MPa — dosage 350 kg/m³</option><option value="35">35 MPa — dosage 400 kg/m³</option></select></label>
-      <label class="f">Mode de coulage<select data-b="coulage"><option value="machine">Bétonnière + monte-charge (machiniste Sofao)</option><option value="pompe">Lance béton (pompe)</option></select></label>
+      <label class="f">Mode de coulage<select data-b="coulage"><option value="machine">Bétonnière + monte-charge (machiniste Sofao)</option><option value="pompe">Lance béton (pompe)</option><option value="pret">Béton prêt à l'emploi (toupies + pompe)</option></select></label>
+      <label class="f">Volume demandé (m³) — vide = calcul<input data-b="volImp" type="number" min="0" step="0.5" placeholder="ex. 40"></label>
     </div>
     <div class="kpi" id="betonKpi"></div>
 
@@ -127,6 +128,14 @@ input:focus,select:focus,textarea:focus{outline:2px solid rgba(242,140,40,.45);b
       <label class="f">Prix par personne<input data-b="prixPersP" type="number" min="0" step="1"></label>
     </div>
 
+    <div class="grid" id="pretBox">
+      <label class="f">Béton prêt (prix par m³)<input data-b="prixPret" type="number" min="0" step="0.5"></label>
+      <label class="f">Capacité d'une toupie (m³)<input data-b="capToupie" type="number" min="1" step="0.5"></label>
+      <label class="f">Transport par toupie<input data-b="prixToupie" type="number" min="0" step="1"></label>
+      <label class="f">Pompe à béton (forfait)<input data-b="prixPompeF" type="number" min="0" step="1"></label>
+      <label class="f">Pompage (prix par m³, facultatif)<input data-b="prixPompeM3" type="number" min="0" step="0.5"></label>
+    </div>
+    <div id="fournBox">
     <div class="sub">3. Fournitures</div>
     <label class="chk"><input type="checkbox" data-b="fAgg"> Sofao fournit et livre le sable et la caillasse</label>
     <div class="grid" id="aggBox">
@@ -139,6 +148,7 @@ input:focus,select:focus,textarea:focus{outline:2px solid rgba(242,140,40,.45);b
     <div class="grid" id="cimBox">
       <label class="f">Ciment CEM 42,5 (prix / sac)<input data-b="prixCiment" type="number" min="0" step="0.5"></label>
       <label class="f">Transport du ciment (forfait)<input data-b="trCiment" type="number" min="0" step="1"></label>
+    </div>
     </div>
   </section>
 
@@ -268,6 +278,7 @@ const DEF_B = {els:[["Dalle R+2",11,8.6,0.10,1]], pertes:5, mpa:"35", coulage:"m
   prixSac:"", transpMachine:"", pers:7, prixPers:"",
   prixPompe:"", transpPompe:"", persP:4, prixPersP:"",
   fAgg:true, prixSable:"", prixCaill:"", trSable:"", trCaill:"",
+  volImp:"", prixPret:"", capToupie:8, prixToupie:"", prixPompeF:"", prixPompeM3:"",
   fCiment:false, prixCiment:"", trCiment:""};
 
 const KEY = "sofao-devis-app-v1";
@@ -284,6 +295,7 @@ function fresh(mode) {
 }
 try { S = JSON.parse(localStorage.getItem(KEY)); } catch(e) {}
 if (!S || !S.m || !S.b) S = fresh();
+S.b = Object.assign(JSON.parse(JSON.stringify(DEF_B)), S.b);
 const save = () => { try { localStorage.setItem(KEY, JSON.stringify(S)); } catch(e){} };
 
 // ---------- calculs béton ----------
@@ -292,14 +304,16 @@ function betonCalc() {
   const els = b.els.map(e => ({n:e[0], L:num(e[1]), l:num(e[2]), e:num(e[3]), k:Math.max(1, num(e[4])||1)}));
   els.forEach(e => e.v = e.L*e.l*e.e*e.k);
   const v = els.reduce((s,e)=>s+e.v, 0);
-  const vc = Math.round(v*(1+num(b.pertes)/100)*100)/100;
+  const imp = num(b.volImp) > 0;
+  const vc = imp ? num(b.volImp) : Math.round(v*(1+num(b.pertes)/100)*100)/100;
+  const toupies = Math.ceil(vc / Math.max(1, num(b.capToupie) || 8) - 1e-9);
   const dos = b.mpa === "35" ? 400 : 350;
   const cimKg = dos*vc, sacs = Math.ceil(cimKg/50 - 1e-9);
   const sabM3 = 0.40*vc, sabT = sabM3*1.6, caiM3 = 0.80*vc, caiT = caiM3*1.5;
   const eauL = Math.round(dos*0.45), eau = eauL*vc;
   // arrondis commande (0,5 t)
   const sabQ = Math.ceil(sabT*2)/2, caiQ = Math.ceil(caiT*2)/2;
-  return {els, v, vc, dos, cimKg, sacs, sabM3, sabT, caiM3, caiT, eauL, eau, sabQ, caiQ};
+  return {els, v, vc, imp, toupies, dos, cimKg, sacs, sabM3, sabT, caiM3, caiT, eauL, eau, sabQ, caiQ};
 }
 
 // ---------- formulaire ----------
@@ -336,6 +350,8 @@ function fillForm() {
 function toggles() {
   $("#machineBox").classList.toggle("hide", S.b.coulage !== "machine");
   $("#pompeBox").classList.toggle("hide", S.b.coulage !== "pompe");
+  $("#pretBox").classList.toggle("hide", S.b.coulage !== "pret");
+  $("#fournBox").classList.toggle("hide", S.b.coulage === "pret");
   $("#aggBox").classList.toggle("hide", !S.b.fAgg);
   $("#cimBox").classList.toggle("hide", !S.b.fCiment);
 }
@@ -374,6 +390,24 @@ function renderDoc() {
   if (S.mode === "beton") {
     const k = betonCalc(), b = S.b;
     $("#betonKpi").innerHTML = `<div>Volume net <b>${fx(k.v)} m³</b></div><div>À commander <b>${fx(k.vc)} m³</b></div><div>Ciment <b>${k.sacs} sacs</b></div><div>Sable <b>${fx(k.sabQ,1)} t</b></div><div>Caillasse <b>${fx(k.caiQ,1)} t</b></div>`;
+    if (b.coulage === "pret") {
+      $("#betonKpi").innerHTML = `<div>Volume <b>${fx(k.vc)} m³</b></div><div>Toupies <b>${k.toupies}</b></div><div>Béton <b>B${k.dos}</b></div>`;
+      const rv = k.imp ? [tr(["Volume de béton demandé","","","",`<b>${f2(k.vc)} m³</b>`],[0,0,0,0,1],"st")]
+        : k.els.map(e => tr([esc(e.n || "Élément") + (e.k>1?` (×${e.k})`:""), f2(e.L)+" m", f2(e.l)+" m", f2(e.e)+" m", `<b>${f2(e.v)} m³</b>`],[0,0,0,0,1]))
+          .concat([tr([`Volume à commander (+${fx(num(b.pertes))} % de pertes)`,"","","",`${f2(k.vc)} m³`],[0,0,0,0,1],"st")]);
+      body += sec("Volume de béton", tbl(["Élément","Longueur","Largeur","Épaisseur","Volume"], rv, [0,0,0,0,1]));
+      let rows = [], st = 0;
+      const add = (d, base, q, amt) => { st += amt; rows.push(tr([esc(d), esc(base), esc(q), `<b>${money(amt)}</b>`],[0,0,0,1])); };
+      const cap = num(b.capToupie) || 8;
+      add(`Béton prêt à l'emploi B${k.dos} (${k.dos} kg de ciment/m³)`, fx(num(b.prixPret))+" "+c.cur+" par m³", fx(k.vc)+" m³", k.vc*num(b.prixPret));
+      add("Transport et livraison par camion toupie", fx(num(b.prixToupie))+" "+c.cur+" par toupie ("+fx(cap)+" m³)", k.toupies+" toupie"+(k.toupies>1?"s":""), k.toupies*num(b.prixToupie));
+      add("Pompe à béton (amenée, installation, repli)", "Forfait", "1", num(b.prixPompeF));
+      if (num(b.prixPompeM3)) add("Pompage du béton", fx(num(b.prixPompeM3))+" "+c.cur+" par m³", fx(k.vc)+" m³", k.vc*num(b.prixPompeM3));
+      rows.push(tr(["SOUS-TOTAL BÉTON LIVRÉ ET POMPÉ","","",money(st)],[0,0,0,1],"st"));
+      total += st;
+      body += sec("Béton prêt à l'emploi, toupies et pompe", tbl(["Désignation","Base de calcul","Quantité","Montant"], rows, [0,0,0,1]))
+        + `<p class="note">Béton livré et pompé directement sur la dalle. Accès des toupies et emplacement de la pompe confirmés lors de la visite du chantier.</p>`;
+    } else {
     const R = [0,1,1,1,1];
     body += sec("Dimensions des éléments", tbl(["Élément","Longueur","Largeur","Épaisseur","Volume"],
       k.els.map(e => tr([esc(e.n || "Élément") + (e.k>1?` (×${e.k})`:""), f2(e.L)+" m", f2(e.l)+" m", f2(e.e)+" m", `<b>${f2(e.v)} m³</b>`], [0,0,0,0,1]))
@@ -420,7 +454,8 @@ function renderDoc() {
       body += sec("Fourniture et livraison" + (b.fCiment && b.fAgg ? " des matériaux" : b.fCiment ? " du ciment" : " sable et caillasse"),
         tbl(["Désignation","Prix unitaire","Quantité","Montant"], rows, [0,0,0,1]));
     }
-    var totLabel = "TOTAL GÉNÉRAL" + (b.fAgg && !b.fCiment ? " (prestation + sable + caillasse)" : "");
+    }
+    var totLabel = "TOTAL GÉNÉRAL" + (b.coulage !== "pret" && b.fAgg && !b.fCiment ? " (prestation + sable + caillasse)" : "");
   } else {
     const L = (m.lines || []).filter(r => String(r[0]).trim() || num(r[3]));
     let st = 0;
@@ -443,7 +478,7 @@ function renderDoc() {
     c.phone ? `<span><b>Tél. :</b> ${esc(c.phone)}</span>` : "",
     c.site ? `<span><b>Chantier :</b> ${esc(c.site)}</span>` : ""
   ].join("");
-  const cta = {beton:"RÉSERVEZ VOTRE MACHINE", mat:"COMMANDEZ VOS MATÉRIAUX", tech:"CONFIEZ-NOUS VOTRE PROJET", lic:"ACTIVEZ VOTRE LICENCE"}[S.mode];
+  const cta = {beton:(S.b.coulage==="pret"?"COMMANDEZ VOTRE BÉTON":"RÉSERVEZ VOTRE MACHINE"), mat:"COMMANDEZ VOS MATÉRIAUX", tech:"CONFIEZ-NOUS VOTRE PROJET", lic:"ACTIVEZ VOTRE LICENCE"}[S.mode];
 
   $("#doc").innerHTML = `
   <div class="hd"><img src="${LOGO}" alt="Logo Sofao"><div>
