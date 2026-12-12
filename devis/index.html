@@ -1,0 +1,495 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Sofao Devis</title>
+<meta name="robots" content="noindex, nofollow">
+<meta name="theme-color" content="#1F2A5C">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon-192.png">
+<link rel="apple-touch-icon" href="icon-192.png">
+<meta name="claude:search" content="Logiciel de devis pour une entreprise de construction, en bleu marine et orange. Quatre boutons ouvrent quatre types de devis : coulage de béton avec calcul automatique du volume de la dalle et des matériaux, livraison de matériaux, prestation technique et licence de logiciel. Le devis détaillé s'affiche en dessous et se télécharge en PDF.">
+<style>
+:root{--navy:#1F2A5C;--navy2:#17204a;--or:#F28C28;--cream:#fbf6ef;--pale:#fde6cc;--ink:#1b1f2a;--mut:#5c6475;--line:#dfe3ec;color-scheme:light}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:#e9edf4;color:var(--ink);font:15px/1.45 "Segoe UI",Roboto,Helvetica,Arial,sans-serif;overflow-x:clip}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+button,input,select,textarea{font:inherit;color:inherit}
+</style>
+</head>
+<body>
+
+<style>
+.top{background:var(--navy);color:#fff;padding:12px 16px 0;position:sticky;top:0;z-index:20;box-shadow:0 2px 10px rgba(0,0,0,.25)}
+.top .row{display:flex;align-items:center;gap:12px;flex-wrap:wrap;max-width:1100px;margin:0 auto}
+.top img{height:38px;border-radius:6px}
+.top h1{font-size:18px;margin:0;flex:1}
+.top h1 small{display:block;font-size:12px;font-weight:400;color:#c9d0e4}
+.tabs{display:flex;gap:6px;max-width:1100px;margin:12px auto 0;overflow-x:auto}
+.tab{flex:1 0 auto;background:transparent;border:none;color:#d7dcec;padding:12px 16px;font-weight:600;border-radius:10px 10px 0 0;cursor:pointer;min-height:44px}
+.tab[aria-selected=true]{background:#e9edf4;color:var(--navy);box-shadow:inset 0 3px 0 var(--or)}
+.btn{background:var(--or);color:#fff;border:none;border-radius:8px;padding:10px 16px;font-weight:600;cursor:pointer;min-height:44px}
+.btn.alt{background:#fff;color:var(--navy);border:1px solid var(--line)}
+.btn.ghost{background:transparent;color:#fff;border:1px solid rgba(255,255,255,.45)}
+.btn:disabled{opacity:.6;cursor:wait}
+#status{font-size:13px;color:#ffd6ad}
+</style>
+<header class="top">
+  <div class="row">
+    <img id="topLogo" alt="Logo Sofao">
+    <h1>Sofao — Logiciel de devis<small><span id="ver">Version 1.2</span> · marche sans internet · Imprimer / PDF → « Enregistrer en PDF »</small></h1>
+    <span id="status"></span>
+    <button class="btn ghost" id="btnNew" type="button">Nouveau devis</button>
+    <button class="btn" id="btnPdf" type="button">Imprimer / PDF</button>
+  </div>
+  <nav class="tabs" role="tablist">
+    <button class="tab" role="tab" data-mode="beton">Coulage de béton</button>
+    <button class="tab" role="tab" data-mode="mat">Livraison de matériaux</button>
+    <button class="tab" role="tab" data-mode="tech">Prestation technique</button>
+    <button class="tab" role="tab" data-mode="lic">Licence logiciel</button>
+  </nav>
+</header>
+
+<style>
+main{max-width:1100px;margin:0 auto;padding:16px;display:grid;gap:16px}
+.card{background:#fff;border-radius:12px;padding:16px;box-shadow:0 2px 10px rgba(20,30,70,.06)}
+.card h2{margin:0 0 12px;font-size:15px;color:var(--navy);display:flex;align-items:center;gap:8px}
+.card h2::before{content:"";width:4px;height:18px;background:var(--or);border-radius:2px}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:10px}
+label.f{display:flex;flex-direction:column;gap:3px;font-size:12.5px;color:var(--mut)}
+.f input,.f select,.f textarea,td input,td select{border:1px solid var(--line);border-radius:7px;padding:9px 10px;font-size:16px;background:#fff;width:100%}
+.f textarea{min-height:64px;resize:vertical;font-size:14px}
+input:focus,select:focus,textarea:focus{outline:2px solid rgba(242,140,40,.45);border-color:var(--or)}
+.chk{display:flex;align-items:center;gap:8px;font-size:14px;color:var(--ink);min-height:44px}
+.chk input{width:20px;height:20px;accent-color:var(--or)}
+.ed{width:100%;border-collapse:collapse}
+.ed th{font-size:12px;color:var(--mut);text-align:left;font-weight:600;padding:4px}
+.ed td{padding:3px}
+.ed td input{padding:8px}
+.scroll{overflow-x:auto}
+.ed.lines{min-width:620px}
+.rm{background:none;border:none;color:#c0392b;font-size:22px;cursor:pointer;width:40px;height:40px}
+.addbar{display:flex;flex-wrap:wrap;gap:8px;margin-top:8px}
+.addbar select{flex:1 1 260px;border:1px dashed var(--or);border-radius:8px;padding:10px;font-size:15px;background:#fff}
+.add{background:#fff;border:1px dashed var(--or);color:var(--or);border-radius:8px;padding:10px 14px;font-weight:600;cursor:pointer}
+.sub{margin:14px 0 6px;font-size:13px;font-weight:700;color:var(--navy)}
+.hide{display:none!important}
+.kpi{display:flex;flex-wrap:wrap;gap:10px;margin-top:10px}
+.kpi div{background:var(--cream);border-left:3px solid var(--or);border-radius:6px;padding:6px 10px;font-size:13px}
+.kpi b{color:var(--navy);font-size:15px}
+</style>
+<main>
+  <section class="card" id="formCommon">
+    <h2>Client et document</h2>
+    <div class="grid">
+      <label class="f">Client / Société<input data-c="client" placeholder="Nom du client"></label>
+      <label class="f">Téléphone du client<input data-c="phone" placeholder="+243 …"></label>
+      <label class="f">Adresse du chantier<input data-c="site" placeholder="Avenue, quartier, commune"></label>
+      <label class="f">N° du devis<input data-c="num"></label>
+      <label class="f">Date<input data-c="date" type="date"></label>
+      <label class="f">Valable (jours)<input data-c="valid" type="number" min="1" step="1"></label>
+      <label class="f">Devise<select data-c="cur"><option>USD</option><option>CDF</option><option>EUR</option></select></label>
+      <label class="f">Acompte demandé (%)<input data-c="acompte" type="number" min="0" max="100" step="5"></label>
+    </div>
+    <div class="grid" style="margin-top:10px">
+      <label class="f">Titre du devis<input data-m="title"></label>
+      <label class="f">Sous-titre<input data-m="subtitle"></label>
+    </div>
+  </section>
+
+  <section class="card" id="formBeton">
+    <h2>Coulage de béton</h2>
+    <div class="sub">1. Éléments à couler</div>
+    <div class="scroll"><table class="ed lines">
+      <thead><tr><th style="width:34%">Élément</th><th>Longueur (m)</th><th>Largeur (m)</th><th>Épaisseur (m)</th><th>Nombre</th><th></th></tr></thead>
+      <tbody id="elRows"></tbody>
+    </table></div>
+    <div class="addbar"><button class="add" type="button" id="addEl">+ Ajouter un élément</button></div>
+    <div class="grid" style="margin-top:10px">
+      <label class="f">Pertes (%)<input data-b="pertes" type="number" min="0" step="1"></label>
+      <label class="f">Résistance visée<select data-b="mpa"><option value="25">25 MPa — dosage 350 kg/m³</option><option value="35">35 MPa — dosage 400 kg/m³</option></select></label>
+      <label class="f">Mode de coulage<select data-b="coulage"><option value="machine">Bétonnière + monte-charge (machiniste Sofao)</option><option value="pompe">Lance béton (pompe)</option></select></label>
+    </div>
+    <div class="kpi" id="betonKpi"></div>
+
+    <div class="sub">2. Prestation Sofao</div>
+    <div class="grid" id="machineBox">
+      <label class="f">Location machine (prix par sac)<input data-b="prixSac" type="number" min="0" step="0.1"></label>
+      <label class="f">Transport machine (forfait)<input data-b="transpMachine" type="number" min="0" step="1"></label>
+      <label class="f">Équipe (personnes)<input data-b="pers" type="number" min="0" step="1"></label>
+      <label class="f">Prix par personne<input data-b="prixPers" type="number" min="0" step="1"></label>
+    </div>
+    <div class="grid" id="pompeBox">
+      <label class="f">Pompage (prix par m³)<input data-b="prixPompe" type="number" min="0" step="0.5"></label>
+      <label class="f">Amenée / repli de la pompe (forfait)<input data-b="transpPompe" type="number" min="0" step="1"></label>
+      <label class="f">Équipe (personnes)<input data-b="persP" type="number" min="0" step="1"></label>
+      <label class="f">Prix par personne<input data-b="prixPersP" type="number" min="0" step="1"></label>
+    </div>
+
+    <div class="sub">3. Fournitures</div>
+    <label class="chk"><input type="checkbox" data-b="fAgg"> Sofao fournit et livre le sable et la caillasse</label>
+    <div class="grid" id="aggBox">
+      <label class="f">Sable (prix / tonne)<input data-b="prixSable" type="number" min="0" step="0.5"></label>
+      <label class="f">Caillasse (prix / tonne)<input data-b="prixCaill" type="number" min="0" step="0.5"></label>
+      <label class="f">Transport du sable (forfait)<input data-b="trSable" type="number" min="0" step="1"></label>
+      <label class="f">Transport de la caillasse (forfait)<input data-b="trCaill" type="number" min="0" step="1"></label>
+    </div>
+    <label class="chk"><input type="checkbox" data-b="fCiment"> Sofao fournit le ciment</label>
+    <div class="grid" id="cimBox">
+      <label class="f">Ciment CEM 42,5 (prix / sac)<input data-b="prixCiment" type="number" min="0" step="0.5"></label>
+      <label class="f">Transport du ciment (forfait)<input data-b="trCiment" type="number" min="0" step="1"></label>
+    </div>
+  </section>
+
+  <section class="card" id="formLines">
+    <h2 id="linesTitle">Lignes du devis</h2>
+    <div class="scroll"><table class="ed lines">
+      <thead><tr><th style="width:44%">Désignation</th><th>Qté</th><th>Unité</th><th>Prix unitaire</th><th></th></tr></thead>
+      <tbody id="lnRows"></tbody>
+    </table></div>
+    <div class="addbar">
+      <select id="catalog" aria-label="Ajouter depuis le catalogue"></select>
+      <button class="add" type="button" id="addLn">+ Ligne vide</button>
+    </div>
+  </section>
+
+  <section class="card">
+    <h2>Conditions et remarques</h2>
+    <label class="f"><textarea data-m="notes" style="min-height:80px"></textarea></label>
+  </section>
+</main>
+
+<style>
+.preview{max-width:1100px;margin:0 auto 40px;padding:0 16px}
+.preview .lbl{font-size:13px;color:var(--mut);margin:0 0 8px}
+#doc{width:100%;max-width:820px;margin:0 auto;background:var(--cream);color:var(--ink);font:13px/1.4 "Segoe UI",Roboto,Helvetica,Arial,sans-serif;box-shadow:0 6px 24px rgba(0,0,0,.1)}
+#doc .hd{background:var(--navy);color:#fff;display:flex;gap:18px;align-items:center;padding:18px 26px;border-bottom:6px solid var(--or)}
+#doc .hd img{width:150px;flex:none}
+#doc .hd h3{margin:0;font-size:22px;letter-spacing:.5px}
+#doc .hd .sl{color:var(--or);font-style:italic;font-size:12px;margin:2px 0 6px}
+#doc .hd .sm{font-size:10.5px;color:#d7dcec;line-height:1.5}
+#doc .bd{padding:20px 26px 6px}
+#doc .ttl{background:var(--navy);color:#fff;border-left:7px solid var(--or);padding:10px 16px;margin-bottom:12px}
+#doc .ttl b{display:block;font-size:17px;letter-spacing:.3px;text-transform:uppercase}
+#doc .ttl span{font-size:12px;color:#d7dcec}
+#doc .who{display:flex;flex-wrap:wrap;gap:6px 24px;font-size:12px;margin-bottom:14px;padding:8px 12px;background:#fff;border:1px solid var(--line)}
+#doc .who b{color:var(--navy)}
+#doc .sec{margin-bottom:14px;border:1px solid var(--line);background:#fff}
+#doc .sec h4{margin:0;background:var(--navy);color:#fff;font-size:14px;padding:7px 12px;border-bottom:3px solid var(--or)}
+#doc table{width:100%;border-collapse:collapse}
+#doc th{background:var(--navy);color:#fff;font-size:11.5px;text-align:left;padding:5px 10px;font-weight:600}
+#doc td{padding:5px 10px;font-size:12px;border-bottom:1px solid #eef0f5}
+#doc tr:nth-child(even) td{background:#f7f8fb}
+#doc .r{text-align:right;font-variant-numeric:tabular-nums}
+#doc tr.st td{background:var(--pale)!important;font-weight:700}
+#doc .note{font-size:10.5px;font-style:italic;color:var(--mut);margin:4px 0 12px}
+#doc .tot{display:flex;justify-content:space-between;align-items:center;background:var(--navy);color:#fff;border-left:7px solid var(--or);padding:10px 16px;font-weight:800;font-size:15px}
+#doc .tot span:last-child{color:var(--or);font-size:18px}
+#doc .acp{display:flex;justify-content:flex-end;gap:18px;font-size:12px;padding:6px 4px 0;color:var(--navy);font-weight:600}
+#doc .pay{margin:12px 0;font-size:11px;color:var(--ink);background:#fff;border:1px solid var(--line);border-left:4px solid var(--or);padding:8px 12px;line-height:1.6}
+#doc .pay b{color:var(--navy)}
+#doc .sig{display:flex;justify-content:space-between;gap:20px;font-size:12.5px;margin:16px 0 6px}
+#doc .sig div{flex:1}
+#doc .sig .z{height:56px}
+#doc .cta{background:var(--navy);color:#fff;text-align:center;padding:10px;border-top:4px solid var(--or);margin-top:10px}
+#doc .cta b{display:block;font-size:16px;letter-spacing:.5px}
+#doc .cta span{color:var(--or);font-size:12px}
+#doc .ft{background:var(--navy);color:#d7dcec;text-align:center;font-size:10.5px;padding:10px;margin-top:14px;border-top:5px solid var(--or);line-height:1.6}
+@media(max-width:600px){#doc .hd{flex-direction:column;align-items:flex-start}#doc .bd,#doc .hd{padding-left:12px;padding-right:12px}#doc .docscroll{overflow-x:auto}}
+@media print{
+  @page{size:A4;margin:0}
+  html,body{background:#fff!important}
+  .top,main,.preview .lbl{display:none!important}
+  .preview{padding:0;margin:0;max-width:none}
+  .preview>div{overflow:visible!important}
+  #doc{max-width:none;width:210mm;box-shadow:none;margin:0}
+  #doc *{-webkit-print-color-adjust:exact;print-color-adjust:exact}
+  #doc .sec,#doc .tot,#doc .sig,#doc .cta{break-inside:avoid}
+}
+</style>
+<section class="preview">
+  <p class="lbl">Aperçu du devis (c'est ce document qui part en PDF)</p>
+  <div style="overflow-x:auto"><div id="doc"></div></div>
+</section>
+
+<script>
+{
+const LOGO = "data:image/jpeg;base64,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";
+const $ = s => document.querySelector(s);
+const $$ = s => [...document.querySelectorAll(s)];
+const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const num = v => { const n = parseFloat(String(v).replace(",", ".")); return isFinite(n) ? n : 0; };
+const f2 = n => n.toLocaleString("fr-FR", {minimumFractionDigits:2, maximumFractionDigits:2});
+const fx = (n, d=2) => n.toLocaleString("fr-FR", {maximumFractionDigits:d});
+const money = n => n.toLocaleString("fr-FR", {minimumFractionDigits: Number.isInteger(Math.round(n*100)/100) ? 0 : 2, maximumFractionDigits:2}) + " " + S.c.cur;
+const localISO = d => { const z = n => String(n).padStart(2,"0"); return d.getFullYear()+"-"+z(d.getMonth()+1)+"-"+z(d.getDate()); };
+const frDate = iso => { if (!iso) return "___ / ___ / ______"; const [y,m,d] = iso.split("-"); return d+"/"+m+"/"+y; };
+
+const CAT = {
+  mat: [
+    ["Caillasse 5/25","tonne"],["Caillasse 15/25","tonne"],["Sable","tonne"],
+    ["Ciment CEM 42,5 (sac 50 kg)","sac"],["Ciment CEM 32,5 (sac 50 kg)","sac"],
+    ["Bois de coffrage — planche","pièce"],["Bois — chevron","pièce"],["Bois — madrier","pièce"],["Contreplaqué de coffrage","feuille"],
+    ["Barre de fer FAMECO Ø 6 mm","barre"],["Barre de fer FAMECO Ø 8 mm","barre"],["Barre de fer FAMECO Ø 10 mm","barre"],
+    ["Barre de fer FAMECO Ø 12 mm","barre"],["Barre de fer FAMECO Ø 14 mm","barre"],["Barre de fer FAMECO Ø 16 mm","barre"],
+    ["Barre de fer FAMECO Ø 20 mm","barre"],["Barre de fer FAMECO Ø 25 mm","barre"],["Barre de fer FAMECO Ø 32 mm","barre"],
+    ["Brique / bloc ciment 10 × 20 × 40","pièce"],["Brique / bloc ciment 15 × 20 × 40","pièce"],["Brique / bloc ciment 20 × 20 × 40","pièce"],["Brique cuite","pièce"],["Moellons","m³"],
+    ["Fil à ligaturer","rouleau"],["Transport et livraison","voyage"],["Déchargement","forfait"]
+  ],
+  tech: [
+    ["Visite et étude du chantier","forfait"],["Étude structurelle (modélisation et calcul)","forfait"],["Note de calcul béton armé","forfait"],
+    ["Plans de ferraillage / d'exécution","planche"],["Métré et devis quantitatif","forfait"],["Implantation de l'ouvrage","forfait"],
+    ["Suivi de chantier","visite"],["Expertise / diagnostic de structure","forfait"],["Location de bétonnière","jour"],
+    ["Location de Bobcat avec opérateur","jour"],["Forage de puits d'eau","m"],["Travaux de gros œuvre","forfait"]
+  ],
+  lic: [
+    ["Licence annuelle SOFAO Structure — 1 poste","licence"],["Poste supplémentaire","poste"],
+    ["Installation et activation","forfait"],["Formation à l'utilisation","séance"],["Assistance technique","mois"]
+  ]
+};
+const MODE = {
+  beton: {title:"Devis — Coulage de béton", subtitle:"Béton dosé · Bétonnière avec monte-charge et machiniste Sofao",
+    notes:"Prix en dollars US. Ciment, carburant et échafaudage non inclus sauf mention contraire. Réservation confirmée après paiement de l'acompte. Planning fixé après visite du chantier."},
+  mat: {title:"Devis — Livraison de matériaux", subtitle:"Fourniture et livraison sur chantier",
+    notes:"Prix en dollars US, livraison sur le chantier indiqué. Commande lancée après paiement de l'acompte. Quantités ajustables après vérification sur place."},
+  tech: {title:"Devis — Prestation technique", subtitle:"Études, plans et suivi de chantier",
+    notes:"Prix en dollars US. Démarrage des études après paiement de l'acompte. Toute modification du projet fera l'objet d'un avenant."},
+  lic: {title:"Devis — Licence SOFAO Structure", subtitle:"Logiciel de calcul de béton armé (BAEL 91 / Eurocode 2 / ACI 318)",
+    notes:"Licence annuelle par poste de travail ; mises à jour incluses pendant la durée de la licence. Activation après réception du paiement."}
+};
+const DEF_LINES = {
+  mat: [["Caillasse 5/25",1,"tonne",""],["Sable",1,"tonne",""],["Ciment CEM 42,5 (sac 50 kg)",1,"sac",""],["Barre de fer FAMECO Ø 12 mm",1,"barre",""],["Transport et livraison",1,"voyage",""]],
+  tech: [["Visite et étude du chantier",1,"forfait",""]],
+  lic: [["Licence annuelle SOFAO Structure — 1 poste",1,"licence",""]]
+};
+// valeurs par défaut (prix vides)
+const DEF_B = {els:[["Dalle R+2",11,8.6,0.10,1]], pertes:5, mpa:"35", coulage:"machine",
+  prixSac:"", transpMachine:"", pers:7, prixPers:"",
+  prixPompe:"", transpPompe:"", persP:4, prixPersP:"",
+  fAgg:true, prixSable:"", prixCaill:"", trSable:"", trCaill:"",
+  fCiment:false, prixCiment:"", trCiment:""};
+
+const KEY = "sofao-devis-app-v1";
+let S;
+function nextNum() {
+  let n = 1; try { n = (parseInt(localStorage.getItem(KEY+"-n")) || 0) + 1; } catch(e){}
+  return "SOF-DEV-" + new Date().getFullYear() + "-" + String(n).padStart(3,"0");
+}
+function fresh(mode) {
+  const m = {};
+  for (const k in MODE) m[k] = {title: MODE[k].title, subtitle: MODE[k].subtitle, notes: MODE[k].notes, lines: (DEF_LINES[k]||[]).map(r=>r.slice())};
+  return {mode: mode || "beton", c:{client:"", phone:"", site:"", num: nextNum(), date: localISO(new Date()), valid:30, cur:"USD", acompte:50},
+    m, b: JSON.parse(JSON.stringify(DEF_B))};
+}
+try { S = JSON.parse(localStorage.getItem(KEY)); } catch(e) {}
+if (!S || !S.m || !S.b) S = fresh();
+const save = () => { try { localStorage.setItem(KEY, JSON.stringify(S)); } catch(e){} };
+
+// ---------- calculs béton ----------
+function betonCalc() {
+  const b = S.b;
+  const els = b.els.map(e => ({n:e[0], L:num(e[1]), l:num(e[2]), e:num(e[3]), k:Math.max(1, num(e[4])||1)}));
+  els.forEach(e => e.v = e.L*e.l*e.e*e.k);
+  const v = els.reduce((s,e)=>s+e.v, 0);
+  const vc = Math.round(v*(1+num(b.pertes)/100)*100)/100;
+  const dos = b.mpa === "35" ? 400 : 350;
+  const cimKg = dos*vc, sacs = Math.ceil(cimKg/50 - 1e-9);
+  const sabM3 = 0.40*vc, sabT = sabM3*1.6, caiM3 = 0.80*vc, caiT = caiM3*1.5;
+  const eauL = Math.round(dos*0.45), eau = eauL*vc;
+  // arrondis commande (0,5 t)
+  const sabQ = Math.ceil(sabT*2)/2, caiQ = Math.ceil(caiT*2)/2;
+  return {els, v, vc, dos, cimKg, sacs, sabM3, sabT, caiM3, caiT, eauL, eau, sabQ, caiQ};
+}
+
+// ---------- formulaire ----------
+function renderEls() {
+  $("#elRows").innerHTML = S.b.els.map((e,i)=>`<tr data-i="${i}">
+    <td><input data-e="0" value="${esc(e[0])}" placeholder="Dalle, poutre, poteau…"></td>
+    <td><input data-e="1" type="number" step="0.01" min="0" value="${esc(e[1])}"></td>
+    <td><input data-e="2" type="number" step="0.01" min="0" value="${esc(e[2])}"></td>
+    <td><input data-e="3" type="number" step="0.01" min="0" value="${esc(e[3])}"></td>
+    <td><input data-e="4" type="number" step="1" min="1" value="${esc(e[4] ?? 1)}"></td>
+    <td><button class="rm" type="button" aria-label="Supprimer">×</button></td></tr>`).join("");
+}
+function renderLines() {
+  const L = S.m[S.mode].lines || [];
+  $("#lnRows").innerHTML = L.map((r,i)=>`<tr data-i="${i}">
+    <td><input data-l="0" value="${esc(r[0])}" placeholder="Désignation"></td>
+    <td><input data-l="1" type="number" step="any" min="0" value="${esc(r[1])}"></td>
+    <td><input data-l="2" value="${esc(r[2])}" placeholder="unité"></td>
+    <td><input data-l="3" type="number" step="0.01" min="0" value="${esc(r[3])}" placeholder="0,00"></td>
+    <td><button class="rm" type="button" aria-label="Supprimer">×</button></td></tr>`).join("");
+  const cat = CAT[S.mode] || [];
+  $("#catalog").innerHTML = '<option value="">+ Ajouter depuis le catalogue…</option>' + cat.map((c,i)=>`<option value="${i}">${esc(c[0])} (${esc(c[1])})</option>`).join("");
+}
+function fillForm() {
+  $$(".tab").forEach(t => t.setAttribute("aria-selected", t.dataset.mode === S.mode));
+  $$("[data-c]").forEach(el => el.value = S.c[el.dataset.c] ?? "");
+  $$("[data-m]").forEach(el => el.value = S.m[S.mode][el.dataset.m] ?? "");
+  $$("[data-b]").forEach(el => { const v = S.b[el.dataset.b]; if (el.type === "checkbox") el.checked = !!v; else el.value = v ?? ""; });
+  $("#formBeton").classList.toggle("hide", S.mode !== "beton");
+  $("#formLines").classList.toggle("hide", S.mode === "beton");
+  $("#linesTitle").textContent = {mat:"Matériaux à livrer", tech:"Prestations techniques", lic:"Licence et services"}[S.mode] || "";
+  renderEls(); renderLines(); toggles();
+}
+function toggles() {
+  $("#machineBox").classList.toggle("hide", S.b.coulage !== "machine");
+  $("#pompeBox").classList.toggle("hide", S.b.coulage !== "pompe");
+  $("#aggBox").classList.toggle("hide", !S.b.fAgg);
+  $("#cimBox").classList.toggle("hide", !S.b.fCiment);
+}
+
+document.addEventListener("input", e => {
+  const t = e.target;
+  if (t.dataset.c) S.c[t.dataset.c] = t.value;
+  else if (t.dataset.m) S.m[S.mode][t.dataset.m] = t.value;
+  else if (t.dataset.b) { S.b[t.dataset.b] = t.type === "checkbox" ? t.checked : t.value; toggles(); }
+  else if (t.dataset.e) S.b.els[+t.closest("tr").dataset.i][+t.dataset.e] = t.value;
+  else if (t.dataset.l) S.m[S.mode].lines[+t.closest("tr").dataset.i][+t.dataset.l] = t.value;
+  else return;
+  save(); renderDoc();
+});
+document.addEventListener("change", e => { if (e.target.dataset.b && e.target.tagName === "SELECT") { S.b[e.target.dataset.b] = e.target.value; toggles(); save(); renderDoc(); } });
+$("#elRows").addEventListener("click", e => { if (e.target.classList.contains("rm")) { S.b.els.splice(+e.target.closest("tr").dataset.i,1); renderEls(); save(); renderDoc(); } });
+$("#lnRows").addEventListener("click", e => { if (e.target.classList.contains("rm")) { S.m[S.mode].lines.splice(+e.target.closest("tr").dataset.i,1); renderLines(); save(); renderDoc(); } });
+$("#addEl").addEventListener("click", () => { S.b.els.push(["",0,0,0.10,1]); renderEls(); save(); renderDoc(); $("#elRows tr:last-child input").focus(); });
+$("#addLn").addEventListener("click", () => { S.m[S.mode].lines.push(["",1,"",""]); renderLines(); save(); renderDoc(); $("#lnRows tr:last-child input").focus(); });
+$("#catalog").addEventListener("change", function(){ if (this.value === "") return; const c = CAT[S.mode][+this.value]; S.m[S.mode].lines.push([c[0],1,c[1],""]); renderLines(); save(); renderDoc(); $("#lnRows tr:last-child [data-l='3']").focus(); });
+$$(".tab").forEach(t => t.addEventListener("click", () => { S.mode = t.dataset.mode; save(); fillForm(); renderDoc(); }));
+$("#btnNew").addEventListener("click", () => {
+  try { const n = (parseInt(localStorage.getItem(KEY+"-n"))||0)+1; localStorage.setItem(KEY+"-n", n); } catch(e){}
+  S = fresh(S.mode); save(); fillForm(); renderDoc(); $("#status").textContent = "Nouveau devis " + S.c.num;
+});
+
+// ---------- document ----------
+const tbl = (head, rows, cls) => `<table><thead><tr>${head.map((h,i)=>`<th${cls&&cls[i]?' class="r"':''}>${esc(h)}</th>`).join("")}</tr></thead><tbody>${rows.join("")}</tbody></table>`;
+const tr = (cells, cls, rowCls) => `<tr${rowCls?` class="${rowCls}"`:""}>${cells.map((c,i)=>`<td${cls&&cls[i]?' class="r"':''}>${c}</td>`).join("")}</tr>`;
+
+function renderDoc() {
+  const c = S.c, m = S.m[S.mode];
+  let body = "", total = 0, secN = 0;
+  const sec = (t, inner) => `<div class="sec"><h4>${++secN}. ${esc(t)}</h4>${inner}</div>`;
+
+  if (S.mode === "beton") {
+    const k = betonCalc(), b = S.b;
+    $("#betonKpi").innerHTML = `<div>Volume net <b>${fx(k.v)} m³</b></div><div>À commander <b>${fx(k.vc)} m³</b></div><div>Ciment <b>${k.sacs} sacs</b></div><div>Sable <b>${fx(k.sabQ,1)} t</b></div><div>Caillasse <b>${fx(k.caiQ,1)} t</b></div>`;
+    const R = [0,1,1,1,1];
+    body += sec("Dimensions des éléments", tbl(["Élément","Longueur","Largeur","Épaisseur","Volume"],
+      k.els.map(e => tr([esc(e.n || "Élément") + (e.k>1?` (×${e.k})`:""), f2(e.L)+" m", f2(e.l)+" m", f2(e.e)+" m", `<b>${f2(e.v)} m³</b>`], [0,0,0,0,1]))
+      .concat(k.els.length>1 ? [tr(["Volume total","","","",`<b>${f2(k.v)} m³</b>`],[0,0,0,0,1])] : [])
+      .concat([tr([`Volume à commander (+${fx(num(b.pertes))} % de pertes)`,"","","",`${f2(k.vc)} m³`],[0,0,0,0,1],"st")]), [0,0,0,0,1]));
+
+    body += sec(`Matériaux — béton ${b.mpa} MPa (dosage ${k.dos} kg/m³)`, tbl(["Matériau","Dosage par m³","Calcul","Quantité à prévoir"], [
+      tr(["Ciment CEM 42,5 (sac 50 kg)", k.dos+" kg", `${k.dos} × ${fx(k.vc)} = ${fx(Math.round(k.cimKg),0)} kg`, `<b>${k.sacs} sacs</b>`],[0,0,0,1]),
+      tr(["Sable (≈ 1,6 t/m³)", "0,40 m³", `${fx(k.sabM3)} m³ × 1,6 = ${fx(k.sabT,1)} t`, `<b>${fx(k.sabQ,1)} tonnes (${fx(Math.ceil(k.sabM3*2)/2,1)} m³)</b>`],[0,0,0,1]),
+      tr(["Caillasse 5/25 (≈ 1,5 t/m³)", "0,80 m³", `${fx(k.caiM3)} m³ × 1,5 = ${fx(k.caiT,1)} t`, `<b>${fx(k.caiQ,1)} tonnes (${fx(Math.ceil(k.caiM3*2)/2,1)} m³)</b>`],[0,0,0,1]),
+      tr(["Eau", "≈ "+k.eauL+" L", `${k.eauL} × ${fx(k.vc)} = ${fx(Math.round(k.eau),0)} L`, `<b>≈ ${fx(Math.ceil(k.eau/100)*100,0)} L</b>`],[0,0,0,1])
+    ], [0,0,0,1]) ) + `<p class="note">Ciment 42,5 ${b.mpa==="35"?"obligatoire pour 35 MPa":"recommandé"} ; eau dosée sans excès (E/C ≤ 0,45). Arroser le béton pendant 7 jours.</p>`;
+
+    let rows = [], st = 0;
+    const add = (d, base, q, amt) => { st += amt; rows.push(tr([esc(d), esc(base), esc(q), `<b>${money(amt)}</b>`],[0,0,0,1])); };
+    if (b.coulage === "machine") {
+      add("Location bétonnière + monte-charge", fx(num(b.prixSac))+" "+c.cur+" par sac de ciment", k.sacs+" sacs", k.sacs*num(b.prixSac));
+      add("Transport de la machine (aller-retour)", "Selon la distance", "Forfait", num(b.transpMachine));
+      add("Main-d'œuvre (équipe de la machine)", fx(num(b.prixPers))+" "+c.cur+" par personne", fx(num(b.pers),0)+" pers.", num(b.pers)*num(b.prixPers));
+    } else {
+      add("Pompage du béton (lance béton)", fx(num(b.prixPompe))+" "+c.cur+" par m³", fx(k.vc)+" m³", k.vc*num(b.prixPompe));
+      add("Amenée et repli de la pompe", "Selon la distance", "Forfait", num(b.transpPompe));
+      add("Main-d'œuvre (équipe de coulage)", fx(num(b.prixPersP))+" "+c.cur+" par personne", fx(num(b.persP),0)+" pers.", num(b.persP)*num(b.prixPersP));
+    }
+    rows.push(tr(["SOUS-TOTAL PRESTATION","","",money(st)],[0,0,0,1],"st"));
+    total += st;
+    body += sec("Prestation Sofao", tbl(["Désignation","Base de calcul","Quantité","Montant"], rows, [0,0,0,1]));
+
+    if (b.fAgg || b.fCiment) {
+      rows = []; st = 0;
+      const addM = (d, pu, q, amt) => { st += amt; rows.push(tr([esc(d), esc(pu), esc(q), `<b>${money(amt)}</b>`],[0,0,0,1])); };
+      if (b.fCiment) {
+        addM("Ciment CEM 42,5 (sac 50 kg)", fx(num(b.prixCiment))+" "+c.cur+" / sac", k.sacs+" sacs", k.sacs*num(b.prixCiment));
+        if (num(b.trCiment)) addM("Transport du ciment", "Forfait", "1 voyage", num(b.trCiment));
+      }
+      if (b.fAgg) {
+        addM("Sable", fx(num(b.prixSable))+" "+c.cur+" / tonne", fx(k.sabQ,1)+" t", k.sabQ*num(b.prixSable));
+        addM("Caillasse 5/25", fx(num(b.prixCaill))+" "+c.cur+" / tonne", fx(k.caiQ,1)+" t", k.caiQ*num(b.prixCaill));
+        addM("Transport du sable", "Forfait", "1 voyage", num(b.trSable));
+        addM("Transport de la caillasse", "Forfait", "1 voyage", num(b.trCaill));
+      }
+      rows.push(tr(["SOUS-TOTAL MATÉRIAUX","","",money(st)],[0,0,0,1],"st"));
+      total += st;
+      body += sec("Fourniture et livraison" + (b.fCiment && b.fAgg ? " des matériaux" : b.fCiment ? " du ciment" : " sable et caillasse"),
+        tbl(["Désignation","Prix unitaire","Quantité","Montant"], rows, [0,0,0,1]));
+    }
+    var totLabel = "TOTAL GÉNÉRAL" + (b.fAgg && !b.fCiment ? " (prestation + sable + caillasse)" : "");
+  } else {
+    const L = (m.lines || []).filter(r => String(r[0]).trim() || num(r[3]));
+    let st = 0;
+    const rows = L.map(r => { const a = num(r[1])*num(r[3]); st += a;
+      return tr([esc(r[0]), fx(num(r[1]))+" "+esc(r[2]), money(num(r[3])), `<b>${money(a)}</b>`],[0,1,1,1]); });
+    rows.push(tr(["SOUS-TOTAL","","",money(st)],[0,1,1,1],"st"));
+    total = st;
+    body += sec({mat:"Matériaux à livrer", tech:"Prestations techniques", lic:"Licence et services"}[S.mode],
+      tbl(["Désignation","Quantité","Prix unitaire","Montant"], rows, [0,1,1,1]));
+    var totLabel = "TOTAL GÉNÉRAL";
+  }
+
+  const acp = num(c.acompte);
+  const dv = new Date((c.date || localISO(new Date())) + "T12:00:00"); dv.setDate(dv.getDate() + (num(c.valid)||30));
+  const who = [
+    `<span><b>Devis N° :</b> ${esc(c.num)}</span>`,
+    `<span><b>Date :</b> ${frDate(c.date)}</span>`,
+    `<span><b>Valable jusqu'au :</b> ${frDate(localISO(dv))}</span>`,
+    c.client ? `<span><b>Client :</b> ${esc(c.client)}</span>` : "",
+    c.phone ? `<span><b>Tél. :</b> ${esc(c.phone)}</span>` : "",
+    c.site ? `<span><b>Chantier :</b> ${esc(c.site)}</span>` : ""
+  ].join("");
+  const cta = {beton:"RÉSERVEZ VOTRE MACHINE", mat:"COMMANDEZ VOS MATÉRIAUX", tech:"CONFIEZ-NOUS VOTRE PROJET", lic:"ACTIVEZ VOTRE LICENCE"}[S.mode];
+
+  $("#doc").innerHTML = `
+  <div class="hd"><img src="${LOGO}" alt="Logo Sofao"><div>
+    <h3>SOFAO-RDC SARLU</h3><div class="sl">« La réussite est notre objectif »</div>
+    <div class="sm">Construction · Vente et livraison de matériaux · Béton · Location de bétonnière · Forage d'eau<br>
+    RCCM : KNG/RCCM/23-B-016665 · ID. NAT. : 01-F4300-N44781Z · N° impôt : A2326457J<br>Certificat d'agrément n° 0940/EC-B/10-25/KN</div></div></div>
+  <div class="bd">
+    <div class="ttl"><b>${esc(m.title)}</b>${m.subtitle ? `<span>${esc(m.subtitle)}</span>` : ""}</div>
+    <div class="who">${who}</div>
+    ${body}
+    <div class="tot"><span>${esc(totLabel)}</span><span>${money(total)}</span></div>
+    ${acp ? `<div class="acp"><span>Acompte à la commande (${fx(acp)} %) : ${money(total*acp/100)}</span><span>Solde : ${money(total*(1-acp/100))}</span></div>` : ""}
+    ${m.notes ? `<p class="note" style="white-space:pre-wrap">${esc(m.notes)}</p>` : ""}
+    <div class="pay"><b>Paiement :</b> Mobile Money (Airtel Money / M-Pesa) +243 906 293 319 · Espèces au siège contre reçu · Virement Equity BCDC (SWIFT BCDCCDKI) — bénéficiaire Sofao-rdc SARLU.</div>
+    <div class="sig"><div>Fait à Kinshasa, le ${frDate(c.date)}<br><br><b>Bon pour accord — Client</b><div class="z"></div></div>
+      <div><b>Pour SOFAO-RDC SARLU</b><br>Signature et cachet :<div class="z"></div></div></div>
+    <div class="cta"><b>${cta}</b><span>Appel : +243 999 800 393 · WhatsApp : +243 906 293 319 · www.sofaordc.com</span></div>
+  </div>
+  <div class="ft">Siège : av. de la Paix n° 20, local 1, 1er étage, Q. Bon-Vent, C. Lingwala, Kinshasa – RDC<br>Tél. : +243 999 800 393 · WhatsApp : +243 906 293 319 · contact@sofaordc.com</div>`;
+}
+
+$("#topLogo").src = LOGO;
+fillForm(); renderDoc();
+
+// ---------- PDF (hors ligne : impression du navigateur) ----------
+$("#btnPdf").addEventListener("click", () => {
+  const old = document.title;
+  const clean = x => String(x||"").trim().replace(/[^\p{L}\p{N}\-]+/gu, "-").replace(/^-+|-+$/g,"").slice(0,40);
+  document.title = ["Devis","Sofao",clean(S.c.num),clean(S.c.client)].filter(Boolean).join("_");
+  window.print();
+  setTimeout(() => document.title = old, 1000);
+});
+// ---------- application installable, hors ligne, mise à jour automatique ----------
+if ("serviceWorker" in navigator) {
+  navigator.serviceWorker.register("sw.js").then(reg => {
+    reg.addEventListener("updatefound", () => {
+      const w = reg.installing;
+      w && w.addEventListener("statechange", () => {
+        if (w.state === "installed" && navigator.serviceWorker.controller) {
+          $("#status").innerHTML = 'Nouvelle version disponible — <a href="" style="color:#fff">recharger</a>';
+        }
+      });
+    });
+  }).catch(() => {});
+}
+}
+</script>
+</body>
+</html>
