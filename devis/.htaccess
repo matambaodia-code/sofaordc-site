@@ -1,0 +1,6 @@
+# Protection par mot de passe du logiciel de devis Sofao.
+# Le fichier des mots de passe est HORS du site (non touché par les déploiements GitHub).
+AuthType Basic
+AuthName "Sofao Devis"
+AuthUserFile /home/u674635806/domains/sofaordc.com/.htpasswd
+Require valid-user
