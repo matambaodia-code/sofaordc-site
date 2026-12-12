@@ -38,7 +38,7 @@ button,input,select,textarea{font:inherit;color:inherit}
 <header class="top">
   <div class="row">
     <img id="topLogo" alt="Logo Sofao">
-    <h1>Sofao — Devis, factures, livraisons<small><span id="ver">Version 1.5</span> · marche sans internet · Imprimer / PDF → « Enregistrer en PDF »</small></h1>
+    <h1>Sofao — Devis, factures, livraisons<small><span id="ver">Version 1.6</span> · marche sans internet · Imprimer / PDF → « Enregistrer en PDF »</small></h1>
     <span id="status"></span>
     <button class="btn ghost" id="btnNew" type="button">Nouveau</button>
     <button class="btn ghost" id="btnSave" type="button">Enregistrer</button>
@@ -46,6 +46,7 @@ button,input,select,textarea{font:inherit;color:inherit}
   </div>
   <nav class="tabs" role="tablist">
     <button class="tab" role="tab" data-mode="beton">Coulage de béton</button>
+    <button class="tab" role="tab" data-mode="go">Gros œuvre</button>
     <button class="tab" role="tab" data-mode="mat">Livraison de matériaux</button>
     <button class="tab" role="tab" data-mode="tech">Prestation technique</button>
     <button class="tab" role="tab" data-mode="lic">Licence logiciel</button>
@@ -76,6 +77,13 @@ input:focus,select:focus,textarea:focus{outline:2px solid rgba(242,140,40,.45);b
 .add{background:#fff;border:1px dashed var(--or);color:var(--or);border-radius:8px;padding:10px 14px;font-weight:600;cursor:pointer}
 .sub{margin:14px 0 6px;font-size:13px;font-weight:700;color:var(--navy)}
 .hide{display:none!important}
+.lvl{border:1px solid var(--line);border-left:4px solid var(--or);border-radius:8px;padding:8px 10px;margin-top:10px;background:#fcfdff}
+.lvl summary{cursor:pointer;min-height:36px;display:flex;align-items:center;gap:10px;color:var(--navy)}
+.lvls{font-size:12.5px;color:var(--mut);font-weight:400}
+.lvlh{display:flex;gap:8px;align-items:center;margin:6px 0}.lvlh input{flex:1;font-weight:700;color:var(--navy);border:1px solid var(--line);border-radius:7px;padding:9px 10px;font-size:16px}
+.golines{min-width:680px}.golines td input,.golines td select{padding:7px;font-size:14px;border:1px solid var(--line);border-radius:6px;width:100%;background:#fff}
+.imp{background:var(--cream);border:1px dashed var(--or);border-radius:8px;padding:12px}
+.imp summary{cursor:pointer;margin:10px 0 6px;font-size:14px;color:var(--navy)}
 .hbar{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:6px}
 .hbar input{flex:2 1 220px}.hbar select{flex:1 1 160px}
 .hbar input,.hbar select{border:1px solid var(--line);border-radius:7px;padding:9px 10px;font-size:16px;background:#fff}
@@ -177,6 +185,35 @@ input:focus,select:focus,textarea:focus{outline:2px solid rgba(242,140,40,.45);b
       <label class="f">Transport du ciment (forfait)<input data-b="trCiment" type="number" min="0" step="1"></label>
     </div>
     </div>
+  </section>
+
+  <section class="card" id="formGO">
+    <h2>Gros œuvre — devis d'exécution du bâtiment</h2>
+    <div class="sub">1. Importer le métré (Excel)</div>
+    <div class="imp">
+      <label class="btn" style="display:inline-flex;align-items:center;cursor:pointer">Choisir le fichier Excel du métré (.xlsx, .csv)<input type="file" id="goFile" accept=".xlsx,.csv,.txt" style="display:none"></label>
+      <details><summary>ou coller le bordereau copié depuis Excel</summary>
+        <textarea id="goPaste" placeholder="Dans Excel : sélectionnez le bordereau (avec la ligne d'en-tête N°, Désignation, Unité, Quantité…), Ctrl+C, puis collez ici." style="width:100%;min-height:110px;border:1px solid var(--line);border-radius:7px;padding:8px;font-size:14px"></textarea>
+        <button class="add" type="button" id="goParse">Lire le texte collé</button>
+      </details>
+      <div id="goPrev"></div>
+    </div>
+    <div class="sub">2. Niveaux et quantités</div>
+    <div class="addbar" style="align-items:center">
+      <span style="font-size:14px">Rez-de-chaussée +</span>
+      <input id="goN" type="number" min="0" max="60" step="1" value="2" style="width:90px;border:1px solid var(--line);border-radius:7px;padding:9px;font-size:16px" aria-label="Nombre d'étages">
+      <span style="font-size:14px">étage(s)</span>
+      <button class="add" type="button" id="goGen">Créer des niveaux vides</button>
+      <button class="add" type="button" id="goAdd">+ Ajouter un niveau</button>
+    </div>
+    <div id="goLevels"></div>
+    <div class="sub">3. Prix de base (sous-détails, à actualiser)</div>
+    <div class="grid" id="goPrices"></div>
+    <div class="sub">4. Frais, imprévus et TVA (%)</div>
+    <div class="grid" id="goFrais"></div>
+    <div class="sub">5. Facturation par niveau</div>
+    <label class="f" style="max-width:420px">Niveau facturé (facture, bon de livraison, reçu)<select id="goFac"></select></label>
+    <p class="hint2">La surveillance et le contrôle ne sont pas répartis par niveau : ils ont leur propre facture.</p>
   </section>
 
   <section class="card" id="formLines">
@@ -313,6 +350,8 @@ const CAT = {
 const MODE = {
   beton: {title:"Devis — Coulage de béton", subtitle:"Béton dosé · Bétonnière avec monte-charge et machiniste Sofao",
     notes:"Prix en dollars US. Ciment, carburant et échafaudage non inclus sauf mention contraire. Réservation confirmée après paiement de l'acompte. Planning fixé après visite du chantier."},
+  go: {title:"Devis — Gros œuvre (béton armé, maçonnerie, enduits)", subtitle:"Devis quantitatif et estimatif d'exécution du bâtiment",
+    notes:"Prix unitaires établis par sous-détails (matériaux et fournitures, hors main-d'œuvre comptée en %). Prix à actualiser selon le marché au moment de l'exécution. Facturation à l'achèvement de chaque niveau ; surveillance et contrôle facturés séparément."},
   mat: {title:"Devis — Livraison de matériaux", subtitle:"Fourniture et livraison sur chantier",
     notes:"Prix en dollars US, livraison sur le chantier indiqué. Commande lancée après paiement de l'acompte. Quantités ajustables après vérification sur place."},
   tech: {title:"Devis — Prestation technique", subtitle:"Études, plans et suivi de chantier",
@@ -335,6 +374,302 @@ const DEF_B = {els:[["Dalle R+2",11,8.6,0.10,1]], pertes:5, mpa:"35", coulage:"m
 
 const KEY = "sofao-devis-app-v1";
 let S;
+// ---------- gros œuvre ----------
+const GO_P = [["cim","Ciment 42,5 (sac 50 kg)",11.5],["sab","Sable (m³)",10.6],["grav","Gravier 5/25 (m³)",32],["eau","Eau (m³)",2],
+  ["mat","Matériel béton : bétonnière, vibreur, cure (par m³)",10],["aci","Fer HA (kg)",1.4],["fil","Fil de ligature (kg)",3],
+  ["pla","Coffrage : planches / contreplaqué (m²)",6],["div","Coffrage : étais, pointes, huile (m²)",3],["agg","Sable + gravier, béton de propreté (m³)",32],
+  ["blo","Bloc creux 15 × 20 × 40 (pièce)",0.9],["sfin","Sable fin d'enduit (m³)",10.6],
+  ["fou","Fouilles manuelles (m³)",8],["rem","Remblai compacté (m³)",5],["eva","Évacuation des déblais (m³)",4]];
+const GO_F = [["mo","Main-d'œuvre d'exécution",15],["et","Frais d'études",7],["sv","Surveillance des travaux",5],["ct","Contrôle de chantier",3],["imp","Imprévus",5],["tva","TVA",0]];
+const GO_K = [["b","Béton C25/30","m³"],["c","Coffrage","m²"],["a","Acier HA","kg"],["pro","Béton de propreté","m³"],["mac","Maçonnerie blocs 15","m²"],
+  ["end","Enduit 2 cm","m²"],["fou","Fouilles","m³"],["rem","Remblai","m³"],["eva","Évacuation","m³"],["x","Autre (prix saisi)",""]];
+const GO_ADD = [["pot","Poteaux"],["pou","Poutres"],["dal","Dalle"],["esc","Escalier"]];
+const gl = (d, u, q, k, px) => ({d, u, q, k, px: px ?? ""});
+const bca = (n, b, c, a) => [gl("Béton C25/30 – " + n, "m³", b, "b"), gl("Coffrage – " + n, "m²", c, "c"), gl("Aciers HA – " + n, "kg", a, "a")];
+function defGO() {
+  const p = {}; GO_P.forEach(x => p[x[0]] = x[2]);
+  const f = {}; GO_F.forEach(x => f[x[0]] = x[2]);
+  // exemple : bâtiment R+2 (quantités du métré fourni)
+  return {p, f, fac: "1", levels: [
+    {name:"Infrastructure (fondations et dalle RDC)", lines:[gl("Fouilles en puits pour semelles","m³",158.97,"fou"), gl("Remblai compacté","m³",115.79,"rem"),
+      gl("Évacuation des déblais excédentaires","m³",43.18,"eva"), gl("Béton de propreté ép. 5 cm","m³",3.55,"pro"),
+      ...bca("semelles",37.21,59.30,1888.45), ...bca("poteaux socle",4.51,42.48,829.70), ...bca("longrines",9.81,106.06,1434.10), ...bca("dalle RDC",30.18,177.50,2522.28)]},
+    {name:"Rez-de-chaussée (plancher haut R+1)", lines:[...bca("poteaux RDC",4.20,52.24,613.56), ...bca("poutres R+1",8.76,107.05,1095.79),
+      ...bca("dalle R+1",29.28,188.90,2952.715), ...bca("escalier",3.195,15.285,174.12), gl("Maçonnerie blocs creux 15 cm – RDC","m²",255,"mac"), gl("Enduit ciment 2 cm (2 faces) – RDC","m²",510,"end")]},
+    {name:"R+1 (plancher haut R+2)", lines:[...bca("poteaux R+1",2.67,41.755,487.48), ...bca("poutres R+2",8.76,107.05,852.91),
+      ...bca("dalle R+2",29.28,188.90,2952.715), ...bca("escalier",3.195,15.285,174.12), gl("Maçonnerie blocs creux 15 cm – R+1","m²",405,"mac"), gl("Enduit ciment 2 cm (2 faces) – R+1","m²",810,"end")]},
+    {name:"R+2 (terrasse)", lines:[...bca("poteaux R+2",2.67,41.755,487.48), ...bca("poutres terrasse",7.51,100.17,1014.97),
+      ...bca("dalle terrasse",28.34,188.90,1771.33), gl("Maçonnerie blocs creux 15 cm – R+2","m²",422,"mac"), gl("Enduit ciment 2 cm (2 faces) – R+2","m²",844,"end")]}
+  ]};
+}
+function goPU() {
+  const p = k => num(S.g.p[k]);
+  return {b: p("cim")*7 + p("sab")*0.45 + p("grav")*0.85 + p("eau")*0.18 + p("mat"), a: p("aci") + p("fil")*0.01, c: p("pla") + p("div"),
+    pro: p("cim")*3 + p("agg")*1.2, mac: p("blo")*12.195 + p("cim")*0.072 + p("sab")*0.014, end: p("cim")*0.154 + p("sfin")*0.026,
+    fou: p("fou"), rem: p("rem"), eva: p("eva"), x: 0};
+}
+const goPrice = (l, pu) => String(l.px ?? "").trim() !== "" ? num(l.px) : (pu[l.k] || 0);
+function goCalc() {
+  const pu = goPU(), f = k => num(S.g.f[k]) / 100;
+  const lv = S.g.levels.map(L => { const ln = (L.lines||[]).filter(l => num(l.q)).map(l => { const p = goPrice(l, pu); return {d:l.d, u:l.u, q:num(l.q), p, m:num(l.q)*p}; });
+    return {L, ln, a: ln.reduce((s,x) => s + x.m, 0)}; });
+  const A = lv.reduce((s,x) => s + x.a, 0);
+  const k1 = (1 + f("mo") + f("et")) * (1 + f("imp")) * (1 + f("tva"));
+  lv.forEach(x => x.fac = x.a * k1);
+  const svct = A * (f("sv") + f("ct")) * (1 + f("imp")) * (1 + f("tva"));
+  const B = A * (f("mo") + f("et") + f("sv") + f("ct")), AB = A + B, imp = AB * f("imp"), HT = AB + imp, TVA = HT * f("tva");
+  return {pu, f, lv, A, B, AB, imp, HT, TVA, TTC: HT + TVA, svct};
+}
+function renderGO() {
+  if (!S.g) return;
+  const pu = goPU();
+  $("#goLevels").innerHTML = S.g.levels.map((L, i) => {
+    const sub = (L.lines||[]).reduce((s,l) => s + num(l.q)*goPrice(l, pu), 0);
+    const rows = (L.lines||[]).map((l, j) => `<tr data-j="${j}">
+      <td><input data-gl="${i}" data-gj="${j}" data-gx="d" value="${esc(l.d)}"></td>
+      <td><select data-gl="${i}" data-gj="${j}" data-gx="k">${GO_K.map(k => `<option value="${k[0]}"${k[0]===l.k?" selected":""}>${esc(k[1])}</option>`).join("")}</select></td>
+      <td><input data-gl="${i}" data-gj="${j}" data-gx="u" value="${esc(l.u)}" style="width:60px"></td>
+      <td><input data-gl="${i}" data-gj="${j}" data-gx="q" type="number" min="0" step="any" value="${esc(l.q)}"></td>
+      <td><input data-gl="${i}" data-gj="${j}" data-gx="px" type="number" min="0" step="any" value="${esc(l.px)}" placeholder="${esc(fx(pu[l.k]||0))}"></td>
+      <td><button class="rm" type="button" data-grm="${i}-${j}" aria-label="Supprimer la ligne">×</button></td></tr>`).join("");
+    return `<details class="lvl"${i === 0 ? " open" : ""}><summary><b>${esc(L.name)}</b> <span class="lvls">${(L.lines||[]).length} lignes · ${esc(money(sub))}</span></summary>
+      <div class="lvlh"><input data-gl="${i}" data-gn="1" value="${esc(L.name)}" aria-label="Nom du niveau">
+      <button class="mini del" type="button" data-gdel="${i}">Supprimer le niveau</button></div>
+      <div class="scroll"><table class="ed golines"><thead><tr><th style="width:38%">Désignation</th><th>Type de prix</th><th>Unité</th><th>Quantité</th><th>P.U. forcé</th><th></th></tr></thead><tbody>${rows}</tbody></table></div>
+      <div class="addbar">${GO_ADD.map(a => `<button class="mini" type="button" data-gadd="${i}-${a[0]}">+ ${a[1]}</button>`).join("")}
+        <button class="mini" type="button" data-gadd="${i}-mac">+ Maçonnerie et enduit</button><button class="mini" type="button" data-gadd="${i}-x">+ Ligne libre</button></div></details>`;
+  }).join("");
+  $("#goPrices").innerHTML = GO_P.map(x => `<label class="f">${esc(x[1])}<input data-gp="${x[0]}" type="number" min="0" step="any" value="${esc(S.g.p[x[0]])}"></label>`).join("");
+  $("#goFrais").innerHTML = GO_F.map(x => `<label class="f">${esc(x[1])} (%)<input data-gf="${x[0]}" type="number" min="0" step="0.5" value="${esc(S.g.f[x[0]])}"></label>`).join("");
+  goFacOpts();
+}
+function goFacOpts() {
+  const sel = $("#goFac");
+  sel.innerHTML = S.g.levels.map((L, i) => `<option value="${i}">${esc(L.name)}</option>`).join("") + `<option value="sv">Surveillance et contrôle</option>`;
+  const v = String(S.g.fac ?? 0); sel.value = [...sel.options].some(o => o.value === v) ? v : "0";
+}
+document.addEventListener("input", e => {
+  const t = e.target, d = t.dataset;
+  if (d.gp) S.g.p[d.gp] = t.value;
+  else if (d.gf) S.g.f[d.gf] = t.value;
+  else if (d.gn) { S.g.levels[+d.gl].name = t.value; goFacOpts(); }
+  else if (d.gx) { const l = S.g.levels[+d.gl].lines[+d.gj]; l[d.gx] = t.value;
+    if (d.gx === "k") { const k = GO_K.find(z => z[0] === t.value); if (k && k[2]) { l.u = k[2]; t.closest("tr").querySelector('[data-gx="u"]').value = k[2]; }
+      t.closest("tr").querySelector('[data-gx="px"]').placeholder = fx(goPU()[t.value] || 0); } }
+  else return;
+  save(); renderDoc();
+});
+$("#goFac").addEventListener("change", e => { S.g.fac = e.target.value; save(); renderDoc(); });
+$("#goLevels").addEventListener("click", e => {
+  const d = e.target.dataset, b = e.target;
+  if (d.gdel !== undefined) {
+    if (b.dataset.ok !== "1") { b.dataset.ok = "1"; b.textContent = "Confirmer ?"; setTimeout(() => { b.dataset.ok = ""; b.textContent = "Supprimer le niveau"; }, 3000); return; }
+    S.g.levels.splice(+d.gdel, 1);
+  } else if (d.grm) { const [i, j] = d.grm.split("-").map(Number); S.g.levels[i].lines.splice(j, 1); }
+  else if (d.gadd) {
+    const [i, w] = d.gadd.split("-"), L = S.g.levels[+i], sh = String(L.name).split(" (")[0];
+    if (w === "x") L.lines.push(gl("", "ft", 1, "x"));
+    else if (w === "mac") L.lines.push(gl("Maçonnerie blocs creux 15 cm – " + sh, "m²", "", "mac"), gl("Enduit ciment 2 cm (2 faces) – " + sh, "m²", "", "end"));
+    else L.lines.push(...bca((GO_ADD.find(a => a[0] === w)[1]).toLowerCase() + " " + sh, "", "", ""));
+  } else return;
+  const open = [...$$("#goLevels details")].map(x => x.open);
+  save(); renderGO(); renderDoc();
+  $$("#goLevels details").forEach((x, k) => { if (open[k] !== undefined) x.open = open[k]; });
+});
+$("#goAdd").addEventListener("click", () => { S.g.levels.push({name:"Nouveau niveau", lines:[]}); save(); renderGO(); renderDoc(); });
+function goLevelNames(n) {
+  const L = ["Infrastructure (fondations et dalle RDC)", n ? "Rez-de-chaussée (plancher haut R+1)" : "Rez-de-chaussée (toiture terrasse)"];
+  for (let k = 1; k <= n; k++) L.push(k < n ? `R+${k} (plancher haut R+${k+1})` : `R+${k} (terrasse)`);
+  return L;
+}
+$("#goGen").addEventListener("click", () => {
+  const n = Math.max(0, Math.min(60, parseInt($("#goN").value) || 0));
+  S.g.levels = goLevelNames(n).map(name => ({name, lines: []})); S.g.fac = "1"; save(); renderGO(); renderDoc();
+  $("#status").textContent = "Niveaux créés : RDC + " + n + " étage(s).";
+});
+
+// --- lecture du métré Excel (.xlsx sans bibliothèque, .csv, ou texte collé) ---
+async function unzip(buf) {
+  const u8 = new Uint8Array(buf), dv = new DataView(buf), out = {};
+  let e = u8.length - 22; while (e >= 0 && dv.getUint32(e, true) !== 0x06054b50) e--;
+  if (e < 0) throw new Error("zip");
+  let p = dv.getUint32(e + 16, true); const n = dv.getUint16(e + 10, true), td = new TextDecoder();
+  for (let i = 0; i < n; i++) {
+    const meth = dv.getUint16(p + 10, true), cs = dv.getUint32(p + 20, true), nl = dv.getUint16(p + 28, true), xl = dv.getUint16(p + 30, true), cl = dv.getUint16(p + 32, true), lo = dv.getUint32(p + 42, true);
+    const name = td.decode(u8.subarray(p + 46, p + 46 + nl));
+    const ds = lo + 30 + dv.getUint16(lo + 26, true) + dv.getUint16(lo + 28, true), data = u8.subarray(ds, ds + cs);
+    if (/\.xml$|\.rels$/.test(name)) out[name] = meth === 0 ? td.decode(data) : await new Response(new Blob([data]).stream().pipeThrough(new DecompressionStream("deflate-raw"))).text();
+    p += 46 + nl + xl + cl;
+  }
+  return out;
+}
+async function readXlsx(buf) {
+  const z = await unzip(buf), P = s => new DOMParser().parseFromString(s || "<x/>", "application/xml");
+  const ss = [...P(z["xl/sharedStrings.xml"]).getElementsByTagName("si")].map(si => [...si.getElementsByTagName("t")].map(t => t.textContent).join(""));
+  const rels = {}; [...P(z["xl/_rels/workbook.xml.rels"]).getElementsByTagName("Relationship")].forEach(r => rels[r.getAttribute("Id")] = r.getAttribute("Target"));
+  const col = r => { let c = 0; for (const ch of r.replace(/\d+/g, "")) c = c * 26 + ch.charCodeAt(0) - 64; return c - 1; };
+  return [...P(z["xl/workbook.xml"]).getElementsByTagName("sheet")].map(sh => {
+    let t = rels[sh.getAttribute("r:id")] || ""; t = t.startsWith("/") ? t.slice(1) : "xl/" + t.replace(/^\.\//, "");
+    const rows = [];
+    [...P(z[t]).getElementsByTagName("row")].forEach(r => {
+      const a = [];
+      [...r.getElementsByTagName("c")].forEach(c => {
+        const ty = c.getAttribute("t"), v = c.getElementsByTagName("v")[0];
+        a[col(c.getAttribute("r"))] = ty === "s" ? (ss[+v?.textContent] ?? "") : ty === "inlineStr" ? [...c.getElementsByTagName("t")].map(x => x.textContent).join("") : (v ? v.textContent : "");
+      });
+      rows.push(Array.from(a, x => x ?? ""));
+    });
+    return {name: sh.getAttribute("name"), rows};
+  });
+}
+function parseCSV(txt) {
+  const sep = txt.includes("\t") ? "\t" : (txt.split(";").length > txt.split(",").length ? ";" : ",");
+  return txt.split(/\r?\n/).map(l => { const out = []; let cur = "", q = false;
+    for (const ch of l) { if (ch === '"') q = !q; else if (ch === sep && !q) { out.push(cur); cur = ""; } else cur += ch; }
+    out.push(cur); return out; });
+}
+const nNum = v => { let s = String(v ?? "").replace(/[\s  ]/g, ""); if (!s) return NaN;
+  if (s.includes(",") && s.includes(".")) s = s.replace(/,/g, ""); else s = s.replace(",", "."); return parseFloat(s); };
+function bordereau(rows) {
+  const low = r => r.map(x => String(x).toLowerCase());
+  const h = rows.findIndex(r => { const l = low(r); return l.some(x => x.includes("désignation") || x.includes("designation")) && l.some(x => x.includes("unité") || x.includes("unite")); });
+  if (h < 0) return null;
+  const H = low(rows[h]), fi = fn => H.findIndex(fn);
+  const C = {no: fi(x => /^n[°o]/.test(x) || x === "n"), d: fi(x => x.includes("désignation") || x.includes("designation")), u: fi(x => x.startsWith("unit")),
+    q: fi(x => x.includes("quantit") && !x.includes("ajust")), qa: fi(x => x.includes("quantit") && x.includes("ajust")),
+    p: fi(x => (x.includes("prix") || /\bp\.?u\b/.test(x)) && !x.includes("ajust")), pa: fi(x => (x.includes("prix") || /\bp\.?u\b/.test(x)) && x.includes("ajust"))};
+  const out = []; let chap = "";
+  for (const r of rows.slice(h + 1)) {
+    const no = String(r[C.no] ?? "").trim(), d = String(r[C.d] ?? "").trim();
+    if (/sous-total|total|frais et honoraires/i.test(no + " " + d) && !/^\d+\.\d+$/.test(no)) { if (/sous-total a|frais et honoraires/i.test(no + " " + d)) break; continue; }
+    if (/^\d+$/.test(no) && d) { chap = d; continue; }
+    if (!d || C.u < 0) continue;
+    const q = !isNaN(nNum(r[C.qa])) ? nNum(r[C.qa]) : nNum(r[C.q]);
+    if (!(q > 0)) continue;
+    const pa = nNum(r[C.pa]), pc = nNum(r[C.p]);
+    out.push({chap, d, u: String(r[C.u] ?? "").trim(), q, pa: isNaN(pa) ? "" : pa, pc: isNaN(pc) ? "" : pc});
+  }
+  return out.length ? out : null;
+}
+function guessK(d, u) {
+  const s = d.toLowerCase();
+  if (/propret/.test(s)) return "pro";
+  if (/coffrage/.test(s)) return "c";
+  if (/acier|\bha\b|fer/.test(s) && /kg/i.test(u)) return "a";
+  if (/b[ée]ton/.test(s) && /m3|m³/i.test(u)) return "b";
+  if (/ma[çc]onn|bloc|agglo/.test(s)) return "mac";
+  if (/enduit/.test(s)) return "end";
+  if (/fouille/.test(s)) return "fou";
+  if (/remblai/.test(s)) return "rem";
+  if (/[ée]vacu|d[ée]blai/.test(s)) return "eva";
+  return "x";
+}
+function guessLvl(t, N) {   // indices : 0 infrastructure, 1 RDC, 2 = R+1 …, N+1 = dernier étage
+  const s = t.toLowerCase(), slab = /poutre|dalle|plancher|linteau|cha[îi]nage/.test(s), m = s.match(/r\s*\+\s*(\d+)/);
+  if (/terrass(e|ement)s?\b/.test(s) && /terrassement/.test(s)) return 0;
+  if (/semelle|socle|longrine|fondation|propret|fouille|remblai|d[ée]blai|radier|soubassement|dalle\s*(du\s*)?rdc|dallage/.test(s)) return 0;
+  if (/terrasse|toiture/.test(s)) return slab ? Math.max(1, N + 1) : N + 1;
+  if (m) { const k = +m[1]; return slab ? Math.min(N + 1, Math.max(1, k)) : Math.min(N + 1, k + 1); }
+  if (/rdc|rez/.test(s)) return 1;
+  if (/[ée]tages/.test(s)) return slab ? "s:1" : "s:2";
+  if (/escalier|marche/.test(s)) return "s:1";
+  if (/installation|implantation|piquetage|amen[ée]e/.test(s)) return 0;
+  return 0;
+}
+let GOIMP = null;
+function goPreview(items) {
+  let N = 0; items.forEach(it => { const m = (it.chap + " " + it.d).toLowerCase().match(/r\s*\+\s*(\d+)/g); (m||[]).forEach(x => N = Math.max(N, +x.replace(/\D/g, ""))); });
+  N = Math.max(N, parseInt($("#goN").value) || 0);
+  const names = goLevelNames(N);
+  items.forEach(it => { const ln = guessLvl(it.d, N), lc = guessLvl(it.chap, N); it.lv = String(/r\s*\+|rdc|rez|terrasse/i.test(it.d) ? ln : lc); it.k = guessK(it.d, it.u); });
+  GOIMP = {items, N, names};
+  const opts = cur => names.map((n, i) => `<option value="${i}"${String(i)===cur?" selected":""}>${esc(n.split(" (")[0])}</option>`).join("")
+    + `<option value="s:1"${cur==="s:1"?" selected":""}>Répartir : RDC → avant-dernier</option><option value="s:2"${cur==="s:2"?" selected":""}>Répartir : R+1 → dernier</option><option value="s:0"${cur==="s:0"?" selected":""}>Répartir : tous les niveaux</option>`;
+  $("#goPrev").innerHTML = `<p class="hint2"><b>${items.length} lignes lues</b> — bâtiment détecté : RDC + ${N} étage(s). Vérifiez le niveau de chaque ligne (un ouvrage « étages » peut être réparti), puis importez.</p>
+    <div class="scroll" style="max-height:360px;overflow:auto"><table class="ed golines"><thead><tr><th>Chapitre</th><th>Désignation</th><th>Qté</th><th>Unité</th><th>Niveau</th></tr></thead><tbody>${
+    items.map((it, i) => `<tr><td><small>${esc(it.chap)}</small></td><td>${esc(it.d)}</td><td class="r">${esc(fx(it.q))}</td><td>${esc(it.u)}</td><td><select data-ilv="${i}">${opts(it.lv)}</select></td></tr>`).join("")}</tbody></table></div>
+    <div class="addbar"><button class="btn" type="button" id="goDoImp">Importer dans le devis</button><button class="add" type="button" id="goCancel">Annuler</button></div>`;
+}
+$("#goPrev").addEventListener("change", e => { const i = e.target.dataset.ilv; if (i !== undefined && GOIMP) GOIMP.items[+i].lv = e.target.value; });
+$("#goPrev").addEventListener("click", e => {
+  if (e.target.id === "goCancel") { GOIMP = null; $("#goPrev").innerHTML = ""; return; }
+  if (e.target.id !== "goDoImp" || !GOIMP) return;
+  const {items, N, names} = GOIMP, levels = names.map(name => ({name, lines: []}));
+  items.forEach(it => {
+    const px = it.pa !== "" ? it.pa : (it.k === "x" ? (it.pc === "" ? "" : it.pc) : "");
+    let tgt = [+it.lv];
+    if (String(it.lv).startsWith("s:")) { const a = {"1":[1, N], "2":[2, N + 1], "0":[1, N + 1]}[it.lv.slice(2)]; tgt = []; for (let k = a[0]; k <= Math.max(a[0], a[1]); k++) tgt.push(k); }
+    tgt.forEach(t => levels[Math.min(t, levels.length - 1)].lines.push(gl(it.d, it.u, Math.round(it.q / tgt.length * 1000) / 1000, it.k, px)));
+  });
+  S.g.levels = levels.filter((L, i) => L.lines.length || i < 2); S.g.fac = "1"; GOIMP = null; $("#goPrev").innerHTML = "";
+  save(); renderGO(); renderDoc();
+  $("#status").textContent = "Métré importé : " + items.length + " lignes réparties sur " + S.g.levels.length + " niveaux.";
+});
+async function goImport(rowsOrSheets) {
+  const sheets = rowsOrSheets.length && rowsOrSheets[0] && rowsOrSheets[0].rows ? rowsOrSheets : [{name:"", rows: rowsOrSheets}];
+  for (const sh of sheets) { const b = bordereau(sh.rows); if (b) { goPreview(b); return; } }
+  $("#goPrev").innerHTML = `<p class="hint2" style="color:#c0392b">Aucun bordereau trouvé. Le fichier doit contenir une ligne d'en-tête avec « N° », « Désignation », « Unité » et « Quantité ».</p>`;
+}
+$("#goFile").addEventListener("change", async e => {
+  const f = e.target.files[0]; if (!f) return; e.target.value = "";
+  try {
+    if (/\.xlsx$/i.test(f.name)) await goImport(await readXlsx(await f.arrayBuffer()));
+    else await goImport(parseCSV(await f.text()));
+  } catch (err) { $("#goPrev").innerHTML = `<p class="hint2" style="color:#c0392b">Lecture impossible de ce fichier. Enregistrez-le en .xlsx ou .csv, ou copiez-collez le bordereau.</p>`; }
+});
+$("#goParse").addEventListener("click", () => goImport(parseCSV($("#goPaste").value)));
+
+function goDoc(c, sec) {
+  const K = goCalc(), pct = k => fx(num(S.g.f[k])) + " %";
+  const lvlTable = (x, no) => {
+    const rows = x.ln.map((l, j) => tr([no + "." + (j+1), esc(l.d), esc(l.u), f2(l.q), f2(l.p), `<b>${money(l.m)}</b>`], [0,0,0,1,1,1]));
+    rows.push(tr(["", "SOUS-TOTAL " + esc(String(x.L.name).toUpperCase()), "", "", "", money(x.a)], [0,0,0,1,1,1], "st"));
+    return tbl(["N°","Désignation","Unité","Quantité","P.U.","Montant"], rows, [0,0,0,1,1,1]);
+  };
+  const t = c.type || "DEVIS";
+  if (t !== "DEVIS") {
+    const fac = String(S.g.fac ?? 0);
+    if (fac === "sv") {
+      const base = K.A, sv = base*K.f("sv"), ct = base*K.f("ct"), imp = (sv+ct)*K.f("imp"), tva = (sv+ct+imp)*K.f("tva");
+      const rows = [tr(["Surveillance des travaux (conducteur / chef de chantier)", money(base), pct("sv"), `<b>${money(sv)}</b>`],[0,1,1,1]),
+        tr(["Contrôle de chantier (essais béton et acier, réception des ferraillages)", money(base), pct("ct"), `<b>${money(ct)}</b>`],[0,1,1,1]),
+        tr(["Imprévus", money(sv+ct), pct("imp"), money(imp)],[0,1,1,1])].concat(K.f("tva") ? [tr(["TVA", money(sv+ct+imp), pct("tva"), money(tva)],[0,1,1,1])] : []);
+      return {body: sec("Surveillance et contrôle des travaux", tbl(["Désignation","Assiette (travaux)","Taux","Montant"], rows, [0,1,1,1])), total: K.svct, label: "TOTAL"};
+    }
+    const x = K.lv[+fac] || K.lv[0]; if (!x) return {body: "", total: 0, label: "TOTAL"};
+    const mo = x.a*K.f("mo"), et = x.a*K.f("et"), s1 = x.a + mo + et, imp = s1*K.f("imp"), tva = (s1+imp)*K.f("tva");
+    let body = sec("Travaux exécutés — " + x.L.name, lvlTable(x, 1));
+    const rows = [tr(["Travaux du niveau (matériaux et fournitures)", "", money(x.a)],[0,1,1]),
+      tr(["Main-d'œuvre d'exécution", pct("mo"), money(mo)],[0,1,1]), tr(["Frais d'études", pct("et"), money(et)],[0,1,1]),
+      tr(["Imprévus", pct("imp"), money(imp)],[0,1,1])].concat(K.f("tva") ? [tr(["TVA", pct("tva"), money(tva)],[0,1,1])] : []);
+    body += sec("Montant du niveau", tbl(["Désignation","Taux","Montant"], rows, [0,1,1]))
+      + `<p class="note">Niveau ${(+fac)+1} sur ${K.lv.length}. Surveillance et contrôle facturés séparément.</p>`;
+    return {body, total: s1 + imp + tva, label: "TOTAL"};
+  }
+  const pu = K.pu;
+  let body = sec("Sous-détails des prix unitaires (hors main-d'œuvre)", tbl(["Ouvrage","Composition","P.U."], [
+    tr(["Béton C25/30 (dosage 350 kg/m³) — m³", "7 sacs de ciment, 0,45 m³ de sable, 0,85 m³ de gravier, 0,18 m³ d'eau, matériel", money(pu.b)],[0,0,1]),
+    tr(["Acier HA façonné posé — kg", "1 kg de fer HA + 0,01 kg de fil de ligature", money(pu.a)],[0,0,1]),
+    tr(["Coffrage bois — m²", "Planches ou contreplaqué (3 réemplois), étais, pointes, huile", money(pu.c)],[0,0,1]),
+    tr(["Béton de propreté 150 kg/m³ — m³", "3 sacs de ciment + 1,2 m³ de sable et gravier", money(pu.pro)],[0,0,1]),
+    tr(["Maçonnerie blocs creux 15 cm — m²", "12,2 blocs + mortier de pose", money(pu.mac)],[0,0,1]),
+    tr(["Enduit ciment 2 cm — m²", "Ciment + sable fin", money(pu.end)],[0,0,1]),
+    tr(["Terrassements — m³", "Fouilles " + money(pu.fou) + " · remblai " + money(pu.rem) + " · évacuation " + money(pu.eva), "—"],[0,0,1])
+  ], [0,0,1]));
+  let sn = 1; K.lv.forEach(x => { if (x.ln.length) body += sec(x.L.name, lvlTable(x, ++sn)); });
+  const R = [tr(["SOUS-TOTAL A — TRAVAUX (matériaux et fournitures)", "", money(K.A)],[0,1,1],"st")]
+    .concat(GO_F.slice(0,4).map(([k, n]) => tr([n, pct(k), money(K.A*K.f(k))],[0,1,1])))
+    .concat([tr(["SOUS-TOTAL B — FRAIS ET HONORAIRES", "", money(K.B)],[0,1,1],"st"), tr(["Total A + B", "", money(K.AB)],[0,1,1]),
+      tr(["Imprévus", pct("imp"), money(K.imp)],[0,1,1]), tr(["Total HT", "", money(K.HT)],[0,1,1]), tr(["TVA", pct("tva"), money(K.TVA)],[0,1,1])]);
+  body += sec("Récapitulatif", tbl(["Désignation","Taux","Montant"], R, [0,1,1]));
+  const E = K.lv.map((x, i) => tr([String(i+1), esc(x.L.name), money(x.a), `<b>${money(x.fac)}</b>`],[0,0,1,1]))
+    .concat([tr(["", "Surveillance et contrôle (facture séparée)", money(K.A), `<b>${money(K.svct)}</b>`],[0,0,1,1]),
+      tr(["", "TOTAL", "", money(K.TTC)],[0,0,1,1],"st")]);
+  body += sec("Échéancier de facturation par niveau", tbl(["N°","Niveau","Travaux","À facturer (main-d'œuvre, études, imprévus" + (K.f("tva") ? ", TVA" : "") + ")"], E, [0,0,1,1]))
+    + `<p class="note">Chaque niveau est facturé à son achèvement. La surveillance et le contrôle font l'objet d'une facture séparée.</p>`;
+  return {body, total: K.TTC, label: "TOTAL TTC"};
+}
+
 const DOCKEY = "sofao-docs-v1";
 function loadDocs() { try { return JSON.parse(localStorage.getItem(DOCKEY)) || []; } catch(e) { return []; } }
 function nextNum(p) {
@@ -349,11 +684,13 @@ function fresh(mode) {
   const m = {};
   for (const k in MODE) m[k] = {title: MODE[k].title, subtitle: MODE[k].subtitle, notes: MODE[k].notes, lines: (DEF_LINES[k]||[]).map(r=>r.slice())};
   return {mode: mode || "beton", c:{type:"DEVIS", ref:"", paid:"", payMode:"Mobile Money (M-Pesa)", payRef:"", driver:"", client:"", phone:"", site:"", num: nextNum(), date: localISO(new Date()), valid:30, cur:"USD", acompte:50},
-    m, b: JSON.parse(JSON.stringify(DEF_B))};
+    m, b: JSON.parse(JSON.stringify(DEF_B)), g: defGO()};
 }
 try { S = JSON.parse(localStorage.getItem(KEY)); } catch(e) {}
 if (!S || !S.m || !S.b) S = fresh();
 S.b = Object.assign(JSON.parse(JSON.stringify(DEF_B)), S.b);
+if (!S.g || !S.g.levels || (S.g.levels[0] && !S.g.levels[0].lines)) S.g = defGO();
+if (!S.m.go) S.m.go = {title: MODE.go.title, subtitle: MODE.go.subtitle, notes: MODE.go.notes, lines: []};
 S.c = Object.assign({type:"DEVIS", ref:"", paid:"", payMode:"Mobile Money (M-Pesa)", payRef:"", driver:""}, S.c);
 const DT = {DEVIS:{p:"DEV", w:"Devis", n:"N° du devis"}, FACTURE:{p:"FAC", w:"Facture", n:"N° de la facture"},
   LIVRAISON:{p:"BL", w:"Bon de livraison", n:"N° du bon de livraison"}, RECU:{p:"REC", w:"Reçu de paiement", n:"N° du reçu"}};
@@ -405,7 +742,9 @@ function fillForm() {
   $$("[data-b]").forEach(el => { const v = S.b[el.dataset.b]; if (el.type === "checkbox") el.checked = !!v; else el.value = v ?? ""; });
   typeUI();
   $("#formBeton").classList.toggle("hide", S.mode !== "beton");
-  $("#formLines").classList.toggle("hide", S.mode === "beton");
+  $("#formLines").classList.toggle("hide", S.mode === "beton" || S.mode === "go");
+  $("#formGO").classList.toggle("hide", S.mode !== "go");
+  renderGO();
   $("#linesTitle").textContent = {mat:"Matériaux à livrer", tech:"Prestations techniques", lic:"Licence et services"}[S.mode] || "";
   renderEls(); renderLines(); toggles();
 }
@@ -470,7 +809,8 @@ function renderDoc() {
   let body = "", total = 0, secN = 0;
   const sec = (t, inner) => `<div class="sec"><h4>${++secN}. ${esc(t)}</h4>${inner}</div>`;
 
-  if (S.mode === "beton") {
+  if (S.mode === "go") { const r = goDoc(c, sec); body = r.body; total = r.total; var totLabel = r.label; }
+  else if (S.mode === "beton") {
     const k = betonCalc(), b = S.b;
     $("#betonKpi").innerHTML = `<div>Volume net <b>${fx(k.v)} m³</b></div><div>À commander <b>${fx(k.vc)} m³</b></div><div>Ciment <b>${k.sacs} sacs</b></div><div>Sable <b>${fx(k.sabQ,1)} t</b></div><div>Caillasse <b>${fx(k.caiQ,1)} t</b></div>`;
     if (b.coulage === "pret") {
@@ -567,14 +907,16 @@ function renderDoc() {
     c.site ? `<span><b>${t === "LIVRAISON" ? "Lieu de livraison" : "Chantier"} :</b> ${esc(c.site)}</span>` : "",
     t === "LIVRAISON" && c.driver ? `<span><b>Véhicule / chauffeur :</b> ${esc(c.driver)}</span>` : ""
   ].join("");
-  const cta = {beton:(S.b.coulage==="pret"?"COMMANDEZ VOTRE BÉTON":"RÉSERVEZ VOTRE MACHINE"), mat:"COMMANDEZ VOS MATÉRIAUX", tech:"CONFIEZ-NOUS VOTRE PROJET", lic:"ACTIVEZ VOTRE LICENCE"}[S.mode];
+  const cta = {beton:(S.b.coulage==="pret"?"COMMANDEZ VOTRE BÉTON":"RÉSERVEZ VOTRE MACHINE"), mat:"COMMANDEZ VOS MATÉRIAUX", tech:"CONFIEZ-NOUS VOTRE PROJET", lic:"ACTIVEZ VOTRE LICENCE", go:"CONSTRUISONS VOTRE PROJET"}[S.mode];
   const payInfo = `<div class="pay"><b>Paiement :</b> Mobile Money (Airtel Money / M-Pesa) +243 906 293 319 · Espèces au siège contre reçu · Virement Equity BCDC (SWIFT BCDCCDKI) — bénéficiaire Sofao-rdc SARLU.</div>`;
   let main = "", sig = "";
+  const goSel = S.mode === "go" && S.g ? (String(S.g.fac) === "sv" ? "Surveillance et contrôle des travaux" : ((S.g.levels[+S.g.fac] || {}).name || "")) : "";
+  const subT = S.mode === "go" && t !== "DEVIS" ? "Situation de travaux — " + goSel : m.subtitle;
 
   if (t === "DEVIS") {
     main = `${body}
     <div class="tot"><span>${esc(totLabel)}</span><span>${money(total)}</span></div>
-    ${acp ? `<div class="acp"><span>Acompte à la commande (${fx(acp)} %) : ${money(total*acp/100)}</span><span>Solde : ${money(total*(1-acp/100))}</span></div>` : ""}
+    ${acp && S.mode !== "go" ? `<div class="acp"><span>Acompte à la commande (${fx(acp)} %) : ${money(total*acp/100)}</span><span>Solde : ${money(total*(1-acp/100))}</span></div>` : ""}
     ${m.notes ? `<p class="note" style="white-space:pre-wrap">${esc(m.notes)}</p>` : ""}${payInfo}`;
     sig = `<div>Fait à Kinshasa, le ${frDate(c.date)}<br><br><b>Bon pour accord — Client</b><div class="z"></div></div>
       <div><b>Pour SOFAO-RDC SARLU</b><br>Signature et cachet :<div class="z"></div></div>`;
@@ -613,7 +955,7 @@ function renderDoc() {
     <div class="sm">Construction · Vente et livraison de matériaux · Béton · Location de bétonnière · Forage d'eau<br>
     RCCM : KNG/RCCM/23-B-016665 · ID. NAT. : 01-F4300-N44781Z · N° impôt : A2326457J<br>Certificat d'agrément n° 0940/EC-B/10-25/KN</div></div></div>
   <div class="bd">
-    <div class="ttl"><b>${esc(title)}</b>${m.subtitle ? `<span>${esc(m.subtitle)}</span>` : ""}</div>
+    <div class="ttl"><b>${esc(title)}</b>${subT ? `<span>${esc(subT)}</span>` : ""}</div>
     <div class="who">${who}</div>
     ${main}
     <div class="sig">${sig}</div>
@@ -623,6 +965,7 @@ function renderDoc() {
 }
 
 function blItems() {
+  if (S.mode === "go") { const K = goCalc(), x = K.lv[+S.g.fac] || K.lv[0]; return x ? x.ln.map(l => [l.d, fx(l.q), l.u]) : []; }
   if (S.mode !== "beton") return (S.m[S.mode].lines || []).filter(r => String(r[0]).trim()).map(r => [r[0], fx(num(r[1])), r[2]]);
   const k = betonCalc(), b = S.b, it = [];
   if (b.coulage === "pret") { it.push([`Béton prêt à l'emploi B${k.dos}`, fx(k.vc), "m³"]); it.push(["Rotations de camion toupie", String(k.toupies), "voyage"]); }
@@ -666,6 +1009,7 @@ function enLettres(n) {
   return s.charAt(0).toUpperCase() + s.slice(1);
 }
 
+
 // ---------- historique (base de données de l'appareil) ----------
 var LAST = {total:0, title:""};
 function saveDoc(quiet) {
@@ -708,6 +1052,7 @@ $("#hrows").addEventListener("click", e => {
   }
   S = JSON.parse(JSON.stringify(d.state));
   S.b = Object.assign(JSON.parse(JSON.stringify(DEF_B)), S.b);
+  if (!S.g || !S.g.levels) S.g = defGO();
   if (a === "dup") { S.c.num = nextNum(DT[S.c.type||"DEVIS"].p); S.c.date = localISO(new Date()); S.c.paid = ""; S.c.payRef = ""; }
   save(); fillForm(); renderDoc(); renderHist();
   $("#status").textContent = (a === "dup" ? "Copie créée : " : "Ouvert : ") + S.c.num;
