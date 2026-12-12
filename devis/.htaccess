@@ -4,3 +4,11 @@ AuthType Basic
 AuthName "Sofao Devis"
 AuthUserFile /home/u674635806/domains/sofaordc.com/.htpasswd
 Require valid-user
+
+# Ne jamais garder ces pages en cache (CDN / cache serveur), sinon la page passe sans mot de passe.
+<IfModule mod_headers.c>
+  Header always set Cache-Control "private, no-store, max-age=0"
+</IfModule>
+<IfModule LiteSpeed>
+  CacheDisable public /
+</IfModule>
