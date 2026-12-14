@@ -38,7 +38,7 @@ button,input,select,textarea{font:inherit;color:inherit}
 <header class="top">
   <div class="row">
     <img id="topLogo" alt="Logo Sofao">
-    <h1>Sofao — Devis, factures, livraisons<small><span id="ver">Version 1.6</span> · marche sans internet · Imprimer / PDF → « Enregistrer en PDF »</small></h1>
+    <h1>Sofao — Devis, factures, livraisons<small><span id="ver">Version 1.7</span> · marche sans internet · Imprimer / PDF → « Enregistrer en PDF »</small></h1>
     <span id="status"></span>
     <button class="btn ghost" id="btnNew" type="button">Nouveau</button>
     <button class="btn ghost" id="btnSave" type="button">Enregistrer</button>
@@ -47,6 +47,7 @@ button,input,select,textarea{font:inherit;color:inherit}
   <nav class="tabs" role="tablist">
     <button class="tab" role="tab" data-mode="beton">Coulage de béton</button>
     <button class="tab" role="tab" data-mode="go">Gros œuvre</button>
+    <button class="tab" role="tab" data-mode="for">Forage</button>
     <button class="tab" role="tab" data-mode="mat">Livraison de matériaux</button>
     <button class="tab" role="tab" data-mode="tech">Prestation technique</button>
     <button class="tab" role="tab" data-mode="lic">Licence logiciel</button>
@@ -216,6 +217,21 @@ input:focus,select:focus,textarea:focus{outline:2px solid rgba(242,140,40,.45);b
     <p class="hint2">La surveillance et le contrôle ne sont pas répartis par niveau : ils ont leur propre facture.</p>
   </section>
 
+  <section class="card" id="formFor">
+    <h2>Forage d'eau — détail quantitatif estimatif (DQE)</h2>
+    <div class="grid">
+      <label class="f">Nombre de forages<input id="foN" data-fo="n" type="number" min="1" step="1"></label>
+      <label class="f">TVA (%)<input data-fo="tva" type="number" min="0" step="0.5"></label>
+    </div>
+    <div class="addbar">
+      <button class="add" type="button" data-fomodel="manuel">Modèle : pompe manuelle 80 m</button>
+      <button class="add" type="button" data-fomodel="solaire">Modèle : pompe solaire 100 m</button>
+      <button class="add" type="button" id="foAddCh">+ Ajouter un chapitre</button>
+    </div>
+    <p class="hint2">Quantités pour <b>un</b> forage ; elles sont multipliées par le nombre de forages, sauf les lignes cochées « 1 seule fois » (mobilisation…). Prix indicatifs à remplacer par vos prix réels.</p>
+    <div id="foChs"></div>
+  </section>
+
   <section class="card" id="formLines">
     <h2 id="linesTitle">Lignes du devis</h2>
     <div class="scroll"><table class="ed lines">
@@ -352,6 +368,8 @@ const MODE = {
     notes:"Prix en dollars US. Ciment, carburant et échafaudage non inclus sauf mention contraire. Réservation confirmée après paiement de l'acompte. Planning fixé après visite du chantier."},
   go: {title:"Devis — Gros œuvre (béton armé, maçonnerie, enduits)", subtitle:"Devis quantitatif et estimatif d'exécution du bâtiment",
     notes:"Prix unitaires établis par sous-détails (matériaux et fournitures, hors main-d'œuvre comptée en %). Prix à actualiser selon le marché au moment de l'exécution. Facturation à l'achèvement de chaque niveau ; surveillance et contrôle facturés séparément."},
+  for: {title:"Devis — Forage d'eau équipé d'une pompe manuelle", subtitle:"Détail quantitatif estimatif (DQE) — forage de 80 m",
+    notes:"Prix établis pour un site accessible par route ; à confirmer après l'étude géophysique et la visite du site. Profondeur et équipement définitifs selon les résultats de la foration. Paiement : acompte à la commande, solde à la réception du forage."},
   mat: {title:"Devis — Livraison de matériaux", subtitle:"Fourniture et livraison sur chantier",
     notes:"Prix en dollars US, livraison sur le chantier indiqué. Commande lancée après paiement de l'acompte. Quantités ajustables après vérification sur place."},
   tech: {title:"Devis — Prestation technique", subtitle:"Études, plans et suivi de chantier",
@@ -670,6 +688,87 @@ function goDoc(c, sec) {
   return {body, total: K.TTC, label: "TOTAL TTC"};
 }
 
+// ---------- forage (DQE) ----------
+const fl = (d, u, q, p, once) => ({d, u, q, p, once: !!once});
+const FO_BASE = () => [
+  {t:"INSTALLATION DE CHANTIER", lines:[fl("Mobilisation et repli du matériel de forage","ff",1,6000,true), fl("Implantation et étude géophysique","ff",1,800)]},
+  {t:"FORATION", lines:[fl("Foration en Ø 10\" dans les terrains meubles","ml",30,75), fl("Foration en Ø 6½\" dans la roche","ml",50,90)]},
+  {t:"ÉQUIPEMENT DU FORAGE", lines:[fl("Tubage PVC plein Ø 125 mm","ml",62,30), fl("Crépines PVC Ø 125 mm","ml",18,45), fl("Massif filtrant (gravier calibré)","m³",1.5,200), fl("Cimentation de tête","ff",1,400)]},
+  {t:"DÉVELOPPEMENT ET ESSAIS", lines:[fl("Développement à l'air lift","h",6,80), fl("Essai de pompage","h",12,70), fl("Analyse physico-chimique et bactériologique de l'eau","u",1,250)]}
+];
+function defFOR(model) {
+  const ch = FO_BASE();
+  if (model === "solaire") {
+    ch[1].lines = [fl("Foration en Ø 12¼\" dans les terrains meubles","ml",30,95), fl("Foration en Ø 8½\" dans la roche","ml",70,110)];
+    ch[2].lines = [fl("Tubage PVC plein Ø 165 mm","ml",76,45), fl("Crépines PVC Ø 165 mm","ml",24,65), fl("Massif filtrant (gravier calibré)","m³",2.5,200), fl("Cimentation de tête","ff",1,450)];
+    ch[3].lines[1] = fl("Essai de pompage (paliers + longue durée)","h",24,70);
+    ch.push({t:"SYSTÈME SOLAIRE ET DISTRIBUTION", lines:[fl("Pompe immergée solaire installée (câbles, exhaure)","u",1,4500), fl("Panneaux solaires, structure et coffret de commande","ff",1,3500),
+      fl("Château d'eau (réservoir 10 m³ et support)","u",1,6000), fl("Tuyauterie de refoulement et distribution","ml",150,12), fl("Bornes-fontaines","u",2,900), fl("Clôture et aménagement du site","ff",1,800)]});
+  } else {
+    ch.push({t:"SUPERSTRUCTURE ET POMPE", lines:[fl("Margelle, dalle anti-bourbier et canal d'évacuation","u",1,1200), fl("Pompe manuelle (type India Mark II) installée","u",1,2200)]});
+  }
+  return {n: 1, tva: 16, model: model || "manuel", ch};
+}
+function foCalc() {
+  const F = S.fo, n = Math.max(1, num(F.n) || 1);
+  const ch = F.ch.map(c => { const ln = c.lines.filter(l => String(l.d).trim() || num(l.q)).map(l => { const q = num(l.q) * (l.once ? 1 : n); return {d:l.d, u:l.u, q, p:num(l.p), m:q*num(l.p)}; });
+    return {t:c.t, ln, s: ln.reduce((a,x) => a + x.m, 0)}; });
+  const HT = ch.reduce((a,c) => a + c.s, 0), TVA = HT * num(F.tva) / 100;
+  return {n, ch, HT, TVA, TTC: HT + TVA};
+}
+function renderFO() {
+  if (!S.fo) return;
+  $$("[data-fo]").forEach(el => el.value = S.fo[el.dataset.fo] ?? "");
+  $("#foChs").innerHTML = S.fo.ch.map((c, i) => `<div class="lvl" style="padding:10px"><div class="lvlh"><span style="font-weight:700;color:var(--navy)">${i+1}.</span>
+      <input data-foc="${i}" value="${esc(c.t)}" aria-label="Titre du chapitre"><button class="mini del" type="button" data-fodelch="${i}">Supprimer</button></div>
+    <div class="scroll"><table class="ed golines"><thead><tr><th style="width:40%">Désignation</th><th>Unité</th><th>Qté / forage</th><th>P.U. (USD)</th><th>1 seule fois</th><th></th></tr></thead><tbody>${
+      c.lines.map((l, j) => `<tr><td><input data-foi="${i}" data-foj="${j}" data-fok="d" value="${esc(l.d)}"></td><td><input data-foi="${i}" data-foj="${j}" data-fok="u" value="${esc(l.u)}" style="width:60px"></td>
+        <td><input data-foi="${i}" data-foj="${j}" data-fok="q" type="number" min="0" step="any" value="${esc(l.q)}"></td><td><input data-foi="${i}" data-foj="${j}" data-fok="p" type="number" min="0" step="any" value="${esc(l.p)}"></td>
+        <td style="text-align:center"><input data-foi="${i}" data-foj="${j}" data-fok="once" type="checkbox"${l.once ? " checked" : ""} style="width:20px;height:20px;accent-color:var(--or)"></td>
+        <td><button class="rm" type="button" data-form="${i}-${j}" aria-label="Supprimer la ligne">×</button></td></tr>`).join("")}</tbody></table></div>
+    <div class="addbar"><button class="mini" type="button" data-foadd="${i}">+ Ligne</button></div></div>`).join("");
+}
+document.addEventListener("input", e => {
+  const t = e.target, d = t.dataset; if (!S.fo) return;
+  if (d.fo) S.fo[d.fo] = t.value;
+  else if (d.foc !== undefined) S.fo.ch[+d.foc].t = t.value;
+  else if (d.fok) { const l = S.fo.ch[+d.foi].lines[+d.foj]; l[d.fok] = d.fok === "once" ? t.checked : t.value; }
+  else return;
+  save(); renderDoc();
+});
+$("#foChs").addEventListener("click", e => {
+  const d = e.target.dataset, b = e.target;
+  if (d.fodelch !== undefined) {
+    if (b.dataset.ok !== "1") { b.dataset.ok = "1"; b.textContent = "Confirmer ?"; setTimeout(() => { b.dataset.ok = ""; b.textContent = "Supprimer"; }, 3000); return; }
+    S.fo.ch.splice(+d.fodelch, 1);
+  } else if (d.form) { const [i, j] = d.form.split("-").map(Number); S.fo.ch[i].lines.splice(j, 1); }
+  else if (d.foadd !== undefined) S.fo.ch[+d.foadd].lines.push(fl("", "u", 1, ""));
+  else return;
+  save(); renderFO(); renderDoc();
+});
+$("#foAddCh").addEventListener("click", () => { S.fo.ch.push({t:"NOUVEAU CHAPITRE", lines:[fl("", "u", 1, "")]}); save(); renderFO(); renderDoc(); });
+$$("[data-fomodel]").forEach(b => b.addEventListener("click", () => {
+  const n = S.fo.n, tva = S.fo.tva; S.fo = defFOR(b.dataset.fomodel); S.fo.n = n; S.fo.tva = tva;
+  if (b.dataset.fomodel === "solaire") { S.m.for.title = "Devis — Forage d'eau équipé d'une pompe solaire"; S.m.for.subtitle = "Détail quantitatif estimatif (DQE) — forage de 100 m, château d'eau et bornes-fontaines"; }
+  else { S.m.for.title = MODE.for.title; S.m.for.subtitle = MODE.for.subtitle; }
+  save(); fillForm(); renderDoc();
+}));
+function foDoc(c, sec) {
+  const K = foCalc(); let body = "";
+  if (K.n > 1) body += `<p class="note" style="font-style:normal;color:var(--ink)">Projet de <b>${K.n} forages</b> : quantités totales pour l'ensemble des forages.</p>`;
+  K.ch.forEach((ch, i) => {
+    if (!ch.ln.length) return;
+    const rows = ch.ln.map((l, j) => tr([(i+1) + "." + (j+1), esc(l.d), esc(l.u), fx(l.q), f2(l.p), `<b>${money(l.m)}</b>`], [0,0,0,1,1,1]));
+    rows.push(tr(["", "SOUS-TOTAL " + esc(String(ch.t).toUpperCase()), "", "", "", money(ch.s)], [0,0,0,1,1,1], "st"));
+    body += sec(ch.t, tbl(["N°","Désignation","Unité","Quantité","P.U.","Montant"], rows, [0,0,0,1,1,1]));
+  });
+  body += sec("Récapitulatif", tbl(["Désignation","Montant"], [
+    tr(["Total HT", money(K.HT)],[0,1],"st"),
+    ...(K.n > 1 ? [tr(["Coût moyen par forage (HT)", money(K.HT / K.n)],[0,1])] : []),
+    tr(["TVA " + fx(num(S.fo.tva)) + " %", money(K.TVA)],[0,1])], [0,1]));
+  return {body, total: K.TTC, label: "TOTAL TTC"};
+}
+
 const DOCKEY = "sofao-docs-v1";
 function loadDocs() { try { return JSON.parse(localStorage.getItem(DOCKEY)) || []; } catch(e) { return []; } }
 function nextNum(p) {
@@ -684,12 +783,14 @@ function fresh(mode) {
   const m = {};
   for (const k in MODE) m[k] = {title: MODE[k].title, subtitle: MODE[k].subtitle, notes: MODE[k].notes, lines: (DEF_LINES[k]||[]).map(r=>r.slice())};
   return {mode: mode || "beton", c:{type:"DEVIS", ref:"", paid:"", payMode:"Mobile Money (M-Pesa)", payRef:"", driver:"", client:"", phone:"", site:"", num: nextNum(), date: localISO(new Date()), valid:30, cur:"USD", acompte:50},
-    m, b: JSON.parse(JSON.stringify(DEF_B)), g: defGO()};
+    m, b: JSON.parse(JSON.stringify(DEF_B)), g: defGO(), fo: defFOR()};
 }
 try { S = JSON.parse(localStorage.getItem(KEY)); } catch(e) {}
 if (!S || !S.m || !S.b) S = fresh();
 S.b = Object.assign(JSON.parse(JSON.stringify(DEF_B)), S.b);
 if (!S.g || !S.g.levels || (S.g.levels[0] && !S.g.levels[0].lines)) S.g = defGO();
+if (!S.fo) S.fo = defFOR();
+if (!S.m.for) S.m.for = {title: MODE.for.title, subtitle: MODE.for.subtitle, notes: MODE.for.notes, lines: []};
 if (!S.m.go) S.m.go = {title: MODE.go.title, subtitle: MODE.go.subtitle, notes: MODE.go.notes, lines: []};
 S.c = Object.assign({type:"DEVIS", ref:"", paid:"", payMode:"Mobile Money (M-Pesa)", payRef:"", driver:""}, S.c);
 const DT = {DEVIS:{p:"DEV", w:"Devis", n:"N° du devis"}, FACTURE:{p:"FAC", w:"Facture", n:"N° de la facture"},
@@ -742,7 +843,9 @@ function fillForm() {
   $$("[data-b]").forEach(el => { const v = S.b[el.dataset.b]; if (el.type === "checkbox") el.checked = !!v; else el.value = v ?? ""; });
   typeUI();
   $("#formBeton").classList.toggle("hide", S.mode !== "beton");
-  $("#formLines").classList.toggle("hide", S.mode === "beton" || S.mode === "go");
+  $("#formLines").classList.toggle("hide", S.mode === "beton" || S.mode === "go" || S.mode === "for");
+  $("#formFor").classList.toggle("hide", S.mode !== "for");
+  renderFO();
   $("#formGO").classList.toggle("hide", S.mode !== "go");
   renderGO();
   $("#linesTitle").textContent = {mat:"Matériaux à livrer", tech:"Prestations techniques", lic:"Licence et services"}[S.mode] || "";
@@ -809,7 +912,8 @@ function renderDoc() {
   let body = "", total = 0, secN = 0;
   const sec = (t, inner) => `<div class="sec"><h4>${++secN}. ${esc(t)}</h4>${inner}</div>`;
 
-  if (S.mode === "go") { const r = goDoc(c, sec); body = r.body; total = r.total; var totLabel = r.label; }
+  if (S.mode === "for") { const r = foDoc(c, sec); body = r.body; total = r.total; var totLabel = r.label; }
+  else if (S.mode === "go") { const r = goDoc(c, sec); body = r.body; total = r.total; var totLabel = r.label; }
   else if (S.mode === "beton") {
     const k = betonCalc(), b = S.b;
     $("#betonKpi").innerHTML = `<div>Volume net <b>${fx(k.v)} m³</b></div><div>À commander <b>${fx(k.vc)} m³</b></div><div>Ciment <b>${k.sacs} sacs</b></div><div>Sable <b>${fx(k.sabQ,1)} t</b></div><div>Caillasse <b>${fx(k.caiQ,1)} t</b></div>`;
@@ -907,7 +1011,7 @@ function renderDoc() {
     c.site ? `<span><b>${t === "LIVRAISON" ? "Lieu de livraison" : "Chantier"} :</b> ${esc(c.site)}</span>` : "",
     t === "LIVRAISON" && c.driver ? `<span><b>Véhicule / chauffeur :</b> ${esc(c.driver)}</span>` : ""
   ].join("");
-  const cta = {beton:(S.b.coulage==="pret"?"COMMANDEZ VOTRE BÉTON":"RÉSERVEZ VOTRE MACHINE"), mat:"COMMANDEZ VOS MATÉRIAUX", tech:"CONFIEZ-NOUS VOTRE PROJET", lic:"ACTIVEZ VOTRE LICENCE", go:"CONSTRUISONS VOTRE PROJET"}[S.mode];
+  const cta = {beton:(S.b.coulage==="pret"?"COMMANDEZ VOTRE BÉTON":"RÉSERVEZ VOTRE MACHINE"), mat:"COMMANDEZ VOS MATÉRIAUX", tech:"CONFIEZ-NOUS VOTRE PROJET", lic:"ACTIVEZ VOTRE LICENCE", go:"CONSTRUISONS VOTRE PROJET", for:"VOTRE EAU, NOTRE MÉTIER"}[S.mode];
   const payInfo = `<div class="pay"><b>Paiement :</b> Mobile Money (Airtel Money / M-Pesa) +243 906 293 319 · Espèces au siège contre reçu · Virement Equity BCDC (SWIFT BCDCCDKI) — bénéficiaire Sofao-rdc SARLU.</div>`;
   let main = "", sig = "";
   const goSel = S.mode === "go" && S.g ? (String(S.g.fac) === "sv" ? "Surveillance et contrôle des travaux" : ((S.g.levels[+S.g.fac] || {}).name || "")) : "";
@@ -965,6 +1069,7 @@ function renderDoc() {
 }
 
 function blItems() {
+  if (S.mode === "for") return foCalc().ch.flatMap(c => c.ln.map(l => [l.d, fx(l.q), l.u]));
   if (S.mode === "go") { const K = goCalc(), x = K.lv[+S.g.fac] || K.lv[0]; return x ? x.ln.map(l => [l.d, fx(l.q), l.u]) : []; }
   if (S.mode !== "beton") return (S.m[S.mode].lines || []).filter(r => String(r[0]).trim()).map(r => [r[0], fx(num(r[1])), r[2]]);
   const k = betonCalc(), b = S.b, it = [];
@@ -1053,6 +1158,7 @@ $("#hrows").addEventListener("click", e => {
   S = JSON.parse(JSON.stringify(d.state));
   S.b = Object.assign(JSON.parse(JSON.stringify(DEF_B)), S.b);
   if (!S.g || !S.g.levels) S.g = defGO();
+  if (!S.fo) S.fo = defFOR();
   if (a === "dup") { S.c.num = nextNum(DT[S.c.type||"DEVIS"].p); S.c.date = localISO(new Date()); S.c.paid = ""; S.c.payRef = ""; }
   save(); fillForm(); renderDoc(); renderHist();
   $("#status").textContent = (a === "dup" ? "Copie créée : " : "Ouvert : ") + S.c.num;
