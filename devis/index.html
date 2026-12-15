@@ -38,7 +38,7 @@ button,input,select,textarea{font:inherit;color:inherit}
 <header class="top">
   <div class="row">
     <img id="topLogo" alt="Logo Sofao">
-    <h1>Sofao — Devis, factures, livraisons<small><span id="ver">Version 2.2</span> · marche sans internet · Imprimer / PDF → « Enregistrer en PDF »</small></h1>
+    <h1>Sofao — Devis, factures, livraisons<small><span id="ver">Version 2.3</span> · marche sans internet · Imprimer / PDF → « Enregistrer en PDF »</small></h1>
     <span id="status"></span>
     <button class="btn ghost" id="btnNew" type="button">Nouveau</button>
     <button class="btn ghost" id="btnSave" type="button">Enregistrer</button>
@@ -262,6 +262,9 @@ input:focus,select:focus,textarea:focus{outline:2px solid rgba(242,140,40,.45);b
 
   <section class="card" id="formCtr">
     <h2>Contrat (à préparer une fois le devis accepté)</h2>
+    <div class="grid">
+      <label class="f">Type de contrat<select data-k="kind"><option value="">Automatique selon l'onglet</option><option value="exe">Contrat d'exécution (travaux, coulage, livraison)</option><option value="etude">Contrat d'études (consultant génie civil)</option></select></label>
+    </div>
     <p class="hint2" id="ctrKind"></p>
     <div class="grid">
       <label class="f">Commanditaire représenté par<input data-k="rep" placeholder="Nom et qualité"></label>
@@ -933,7 +936,7 @@ document.addEventListener("input", e => {
   const t = e.target, d = t.dataset;
   if (t.id === "plStart") { planEnsure().start = t.value; }
   else if (d.plk) { const x = planEnsure().tasks[+d.pli]; x[d.plk] = d.plk === "par" ? t.checked : t.value; }
-  else if (d.k && t.closest("#formCtr")) { S.ctr[d.k] = t.value; }
+  else if (d.k && t.closest("#formCtr")) { S.ctr[d.k] = t.value; if (d.k === "kind") renderCtr(); }
   else return;
   save(); renderDoc();
 });
@@ -944,23 +947,26 @@ $("#plAddT").addEventListener("click", () => { planEnsure().tasks.push(PT("Nouve
 $("#plAddG").addEventListener("click", () => { planEnsure().tasks.push(PG("NOUVELLE PHASE")); save(); renderPL(); renderDoc(); });
 
 // ---------- contrat ----------
-const CTR_DEF = {rep:"", adr:"", sofaoRep:"", projet:"", lieu:"Kinshasa", avance:20, retenue:10, garantie:12, penal:1, seuil:"", banque:"Equity BCDC", compte:"", p1:10, p2:50, p3:40};
+const CTR_DEF = {kind:"", rep:"", adr:"", sofaoRep:"", projet:"", lieu:"Kinshasa", avance:20, retenue:10, garantie:12, penal:1, seuil:"", banque:"Equity BCDC", compte:"", p1:10, p2:50, p3:40};
+function ctrIsEtude() { const k = (S.ctr || {}).kind; return k ? k === "etude" : S.mode === "tech"; }
 function renderCtr() {
   S.ctr = Object.assign({}, CTR_DEF, S.ctr || {});
   $$("#formCtr [data-k]").forEach(el => el.value = S.ctr[el.dataset.k] ?? "");
-  const cons = S.mode === "tech";
+  const cons = ctrIsEtude();
   $("#ctrExe").classList.toggle("hide", cons);
   $("#ctrCons").classList.toggle("hide", !cons);
-  $("#ctrKind").textContent = cons ? "Contrat de prestation de services de consultant en études de génie civil (prestation technique)." : "Contrat d'exécution de travaux de construction. Le montant, l'objet, le délai et les annexes (devis et planning) se remplissent seuls.";
+  $("#ctrKind").textContent = (cons ? "Contrat d'études (consultant en génie civil)." : "Contrat d'exécution (travaux, coulage de béton, livraison de matériaux, forage…).") + " Le montant, l'objet, le délai et les annexes (devis et planning) se remplissent seuls à partir du devis.";
 }
 function ctrHTML(c, m, total, devisBody, devisTot) {
   const k = Object.assign({}, CTR_DEF, S.ctr || {}), V = (x, ph) => String(x ?? "").trim() ? esc(x) : (ph || "………………………………");
-  const K = planCalc(), objet = esc(String(m.title || "").replace(/^\s*devis\s*[—–-]?\s*/i, "") || "travaux") + (m.subtitle ? " — " + esc(m.subtitle) : "");
+  const items = ["mat", "tech", "lic"].includes(S.mode) ? (m.lines || []).filter(r => String(r[0]).trim()).map(r => esc(r[0]) + (num(r[1]) ? " (" + fx(num(r[1])) + " " + esc(r[2] || "") + ")" : "")) : [];
+  const K = planCalc(), objet = esc(String(m.title || "").replace(/^\s*devis\s*[—–-]?\s*/i, "") || "travaux") + (m.subtitle ? " — " + esc(m.subtitle) : "") + (items.length ? " : " + items.join(", ") : "");
+  const verbe = S.mode === "mat" ? "la fourniture et la livraison sur le site du projet des matériaux suivants" : S.mode === "beton" ? "l'exécution des travaux de coulage de béton suivants" : "l'exécution des travaux et prestations suivants";
   const lettres = esc(enLettres(total)), mt = money(total), ref = V(c.ref || c.num);
   const P = (...a) => a.map(x => `<p>${x}</p>`).join(""), A = (n, t, body) => `<h5>Article ${n} : ${t}</h5>${body}`;
   const sofao = `la société <b>SOFAO SARLU</b> (nom commercial Sofao-rdc), RCCM KNG/RCCM/23-B-016665, ID. NAT. 01-F4300-N44781Z, N° impôt A2326457J, dont le siège est situé avenue de la Paix n° 20, local 1, 1er étage, quartier Bon-Vent, commune de Lingwala, Kinshasa (RDC), représentée par ${V(k.sofaoRep)}`;
   let h = "";
-  if (S.mode === "tech") {
+  if (ctrIsEtude()) {
     const amt = p => money(total * num(p) / 100);
     h = P(`<b>ENTRE :</b> le Client, ${V(c.client)}, ${V(k.adr || c.site)}, téléphone : ${V(c.phone)}, représenté par ${V(k.rep)},`,
       `<b>ET :</b> le Consultant, ${sofao}, spécialité : ingénierie en génie civil, téléphone : +243 999 800 393, e-mail : contact@sofaordc.com.`)
@@ -981,7 +987,7 @@ function ctrHTML(c, m, total, devisBody, devisTot) {
     h = P(`Entre, d'une part, <b>${V(c.client)}</b>, ${V(k.adr || c.site, "adresse : ………………………")}, représenté(e) par ${V(k.rep)},`, `dénommé(e) ci-après « <b>le commanditaire</b> »,`,
         `Et, d'autre part, ${sofao},`, `dénommée ci-après « <b>l'opérateur</b> »,`, `<b>IL EST CONVENU ET ARRÊTÉ CE QUI SUIT.</b>`)
       + A(1, "Cadre du présent contrat", P(`Le présent contrat est réalisé dans le cadre du projet ${V(c.projet || k.projet, objet)}${c.site ? ", situé " + esc(c.site) : ""}, initié par ${V(c.client)}.`, "Le présent contrat définit les règles du marché et fixe les responsabilités réciproques des deux parties."))
-      + A(2, "Objet du contrat", P(`Le présent contrat a pour objet l'exécution des travaux suivants : <b>${objet}</b>, tels que décrits dans le devis estimatif n° ${ref} annexé au présent contrat (annexe 1).`))
+      + A(2, "Objet du contrat", P(`Le présent contrat a pour objet ${verbe} : <b>${objet}</b>, tels que décrits dans le devis estimatif n° ${ref} annexé au présent contrat (annexe 1).`))
       + A(3, "Pièces de référence", P("Les pièces ci-après désignées sont considérées comme pièces de référence et contractuelles du présent marché :", `• le présent contrat ;<br>• le bordereau des prix unitaires et le devis estimatif n° ${ref} (annexe 1) ;<br>• le planning d'exécution des travaux (annexe 2) ;<br>• les pièces graphiques (plans, profils, etc.) ;<br>• les prescriptions techniques.`))
       + A(4, "Limite des projets et prestations demandés", P("L'opérateur limitera ses prestations aux travaux définis à l'article 2 et aux prescriptions techniques. Toutefois, il pourra faire des recommandations ou des propositions sur les différents ouvrages ou parties d'ouvrage.",
         "La qualité des matériaux et leur mise en œuvre doivent obéir aux normes techniques en vigueur de la construction. Les documents de référence relatifs à ces normes sont supposés connus de l'opérateur.",
@@ -1350,7 +1356,7 @@ function renderDoc() {
   const payInfo = `<div class="pay"><b>Paiement :</b> Mobile Money (Airtel Money / M-Pesa) +243 906 293 319 · Espèces au siège contre reçu · Virement Equity BCDC (SWIFT BCDCCDKI) — bénéficiaire Sofao-rdc SARLU.</div>`;
   let main = "", sig = "";
   const goSel = S.mode === "go" && S.g ? (String(S.g.fac) === "sv" ? "Surveillance et contrôle des travaux" : ((S.g.levels[+S.g.fac] || {}).name || "")) : "";
-  const subT = t === "CONTRAT" ? (S.mode === "tech" ? "Contrat de prestation de services — consultant en études de génie civil" : "Contrat d'exécution de travaux de construction" + (c.client ? " pour le compte de " + c.client : ""))
+  const subT = t === "CONTRAT" ? (ctrIsEtude() ? "Contrat de prestation de services — consultant en études de génie civil" : "Contrat d'exécution de travaux de construction" + (c.client ? " pour le compte de " + c.client : ""))
     : t === "PLANNING" ? "Planning d'exécution des travaux" + (c.site ? " — " + c.site : "")
     : S.mode === "go" && t !== "DEVIS" ? "Situation de travaux — " + goSel : m.subtitle;
 
