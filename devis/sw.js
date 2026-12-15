@@ -1,6 +1,6 @@
 // Sofao Devis — fonctionne hors ligne, se met à jour quand internet revient.
 // Changer VERSION à chaque mise à jour du logiciel.
-const VERSION = "sofao-devis-2.1";
+const VERSION = "sofao-devis-2.2";
 const FILES = ["./", "./index.html", "./manifest.webmanifest", "./icon-192.png", "./icon-512.png"];
 
 self.addEventListener("install", e => {
