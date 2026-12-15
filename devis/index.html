@@ -38,7 +38,7 @@ button,input,select,textarea{font:inherit;color:inherit}
 <header class="top">
   <div class="row">
     <img id="topLogo" alt="Logo Sofao">
-    <h1>Sofao — Devis, factures, livraisons<small><span id="ver">Version 1.7</span> · marche sans internet · Imprimer / PDF → « Enregistrer en PDF »</small></h1>
+    <h1>Sofao — Devis, factures, livraisons<small><span id="ver">Version 1.8</span> · marche sans internet · Imprimer / PDF → « Enregistrer en PDF »</small></h1>
     <span id="status"></span>
     <button class="btn ghost" id="btnNew" type="button">Nouveau</button>
     <button class="btn ghost" id="btnSave" type="button">Enregistrer</button>
@@ -156,6 +156,10 @@ input:focus,select:focus,textarea:focus{outline:2px solid rgba(242,140,40,.45);b
       <label class="f">Transport machine (forfait)<input data-b="transpMachine" type="number" min="0" step="1"></label>
       <label class="f">Équipe (personnes)<input data-b="pers" type="number" min="0" step="1"></label>
       <label class="f">Prix par personne<input data-b="prixPers" type="number" min="0" step="1"></label>
+      <label class="f">Machiniste (nombre de jours)<input data-b="machJ" type="number" min="0" step="0.5"></label>
+      <label class="f">Machiniste (prix par jour)<input data-b="prixMach" type="number" min="0" step="1"></label>
+      <label class="f">Carburant du groupe (litres)<input data-b="carbL" type="number" min="0" step="1"></label>
+      <label class="f">Carburant (prix par litre)<input data-b="prixCarb" type="number" min="0" step="0.05"></label>
     </div>
     <div class="grid" id="pompeBox">
       <label class="f">Pompage (prix par m³)<input data-b="prixPompe" type="number" min="0" step="0.5"></label>
@@ -364,8 +368,8 @@ const CAT = {
   ]
 };
 const MODE = {
-  beton: {title:"Devis — Coulage de béton", subtitle:"Béton dosé · Bétonnière avec monte-charge et machiniste Sofao",
-    notes:"Prix en dollars US. Ciment, carburant et échafaudage non inclus sauf mention contraire. Réservation confirmée après paiement de l'acompte. Planning fixé après visite du chantier."},
+  beton: {title:"Devis — Coulage de béton", subtitle:"Béton dosé · Bétonnière avec monte-charge, groupe électrogène et machiniste Sofao",
+    notes:"Prix en dollars US. Ciment et échafaudage non inclus sauf mention contraire. Réservation confirmée après paiement de l'acompte. Planning fixé après visite du chantier."},
   go: {title:"Devis — Gros œuvre (béton armé, maçonnerie, enduits)", subtitle:"Devis quantitatif et estimatif d'exécution du bâtiment",
     notes:"Prix unitaires établis par sous-détails (matériaux et fournitures, hors main-d'œuvre comptée en %). Prix à actualiser selon le marché au moment de l'exécution. Facturation à l'achèvement de chaque niveau ; surveillance et contrôle facturés séparément."},
   for: {title:"Devis — Forage d'eau équipé d'une pompe manuelle", subtitle:"Détail quantitatif estimatif (DQE) — forage de 80 m",
@@ -385,6 +389,7 @@ const DEF_LINES = {
 // valeurs par défaut (prix vides)
 const DEF_B = {els:[["Dalle R+2",11,8.6,0.10,1]], pertes:5, mpa:"35", coulage:"machine",
   prixSac:"", transpMachine:"", pers:7, prixPers:"",
+  machJ:1, prixMach:"", carbL:"", prixCarb:"",
   prixPompe:"", transpPompe:"", persP:4, prixPersP:"",
   fAgg:true, prixSable:"", prixCaill:"", trSable:"", trCaill:"",
   volImp:"", prixPret:"", capToupie:8, prixToupie:"", prixPompeF:"", prixPompeM3:"",
@@ -790,6 +795,8 @@ if (!S || !S.m || !S.b) S = fresh();
 S.b = Object.assign(JSON.parse(JSON.stringify(DEF_B)), S.b);
 if (!S.g || !S.g.levels || (S.g.levels[0] && !S.g.levels[0].lines)) S.g = defGO();
 if (!S.fo) S.fo = defFOR();
+if (S.m.beton && S.m.beton.notes && S.m.beton.notes.startsWith("Prix en dollars US. Ciment, carburant et échafaudage non inclus sauf mention contraire.")) S.m.beton.notes = MODE.beton.notes;
+if (S.m.beton && S.m.beton.subtitle === "Béton dosé · Bétonnière avec monte-charge et machiniste Sofao") S.m.beton.subtitle = MODE.beton.subtitle;
 if (!S.m.for) S.m.for = {title: MODE.for.title, subtitle: MODE.for.subtitle, notes: MODE.for.notes, lines: []};
 if (!S.m.go) S.m.go = {title: MODE.go.title, subtitle: MODE.go.subtitle, notes: MODE.go.notes, lines: []};
 S.c = Object.assign({type:"DEVIS", ref:"", paid:"", payMode:"Mobile Money (M-Pesa)", payRef:"", driver:""}, S.c);
@@ -954,6 +961,8 @@ function renderDoc() {
       add("Location bétonnière + monte-charge", fx(num(b.prixSac))+" "+c.cur+" par sac de ciment", k.sacs+" sacs", k.sacs*num(b.prixSac));
       add("Transport de la machine (aller-retour)", "Selon la distance", "Forfait", num(b.transpMachine));
       add("Main-d'œuvre (équipe de la machine)", fx(num(b.prixPers))+" "+c.cur+" par personne", fx(num(b.pers),0)+" pers.", num(b.pers)*num(b.prixPers));
+      if (num(b.machJ) * num(b.prixMach)) add("Main-d'œuvre du machiniste", fx(num(b.prixMach))+" "+c.cur+" par jour", fx(num(b.machJ))+" jour"+(num(b.machJ)>1?"s":""), num(b.machJ)*num(b.prixMach));
+      if (num(b.carbL) * num(b.prixCarb)) add("Carburant du groupe électrogène", fx(num(b.prixCarb))+" "+c.cur+" par litre", fx(num(b.carbL))+" L", num(b.carbL)*num(b.prixCarb));
     } else {
       add("Pompage du béton (lance béton)", fx(num(b.prixPompe))+" "+c.cur+" par m³", fx(k.vc)+" m³", k.vc*num(b.prixPompe));
       add("Amenée et repli de la pompe", "Selon la distance", "Forfait", num(b.transpPompe));
