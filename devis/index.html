@@ -38,7 +38,7 @@ button,input,select,textarea{font:inherit;color:inherit}
 <header class="top">
   <div class="row">
     <img id="topLogo" alt="Logo Sofao">
-    <h1>Sofao — Devis, factures, livraisons<small><span id="ver">Version 1.8</span> · marche sans internet · Imprimer / PDF → « Enregistrer en PDF »</small></h1>
+    <h1>Sofao — Devis, factures, livraisons<small><span id="ver">Version 1.9</span> · marche sans internet · Imprimer / PDF → « Enregistrer en PDF »</small></h1>
     <span id="status"></span>
     <button class="btn ghost" id="btnNew" type="button">Nouveau</button>
     <button class="btn ghost" id="btnSave" type="button">Enregistrer</button>
@@ -145,6 +145,7 @@ input:focus,select:focus,textarea:focus{outline:2px solid rgba(242,140,40,.45);b
     <div class="grid" style="margin-top:10px">
       <label class="f">Pertes (%)<input data-b="pertes" type="number" min="0" step="1"></label>
       <label class="f">Résistance visée<select data-b="mpa"><option value="25">25 MPa — dosage 350 kg/m³</option><option value="35">35 MPa — dosage 400 kg/m³</option></select></label>
+      <label class="f">Type de ciment<select data-b="cimType"><option value="42,5">CEM 42,5</option><option value="32,5">CEM 32,5</option></select></label>
       <label class="f">Mode de coulage<select data-b="coulage"><option value="machine">Bétonnière + monte-charge (machiniste Sofao)</option><option value="pompe">Lance béton (pompe)</option><option value="pret">Béton prêt à l'emploi (toupies + pompe)</option></select></label>
       <label class="f">Volume demandé (m³) — vide = calcul<input data-b="volImp" type="number" min="0" step="0.5" placeholder="ex. 40"></label>
     </div>
@@ -186,7 +187,7 @@ input:focus,select:focus,textarea:focus{outline:2px solid rgba(242,140,40,.45);b
     </div>
     <label class="chk"><input type="checkbox" data-b="fCiment"> Sofao fournit le ciment</label>
     <div class="grid" id="cimBox">
-      <label class="f">Ciment CEM 42,5 (prix / sac)<input data-b="prixCiment" type="number" min="0" step="0.5"></label>
+      <label class="f">Ciment (prix / sac)<input data-b="prixCiment" type="number" min="0" step="0.5"></label>
       <label class="f">Transport du ciment (forfait)<input data-b="trCiment" type="number" min="0" step="1"></label>
     </div>
     </div>
@@ -389,7 +390,7 @@ const DEF_LINES = {
 // valeurs par défaut (prix vides)
 const DEF_B = {els:[["Dalle R+2",11,8.6,0.10,1]], pertes:5, mpa:"35", coulage:"machine",
   prixSac:"", transpMachine:"", pers:7, prixPers:"",
-  machJ:1, prixMach:"", carbL:"", prixCarb:"",
+  cimType:"42,5", machJ:1, prixMach:"", carbL:"", prixCarb:"",
   prixPompe:"", transpPompe:"", persP:4, prixPersP:"",
   fAgg:true, prixSable:"", prixCaill:"", trSable:"", trCaill:"",
   volImp:"", prixPret:"", capToupie:8, prixToupie:"", prixPompeF:"", prixPompeM3:"",
@@ -398,7 +399,7 @@ const DEF_B = {els:[["Dalle R+2",11,8.6,0.10,1]], pertes:5, mpa:"35", coulage:"m
 const KEY = "sofao-devis-app-v1";
 let S;
 // ---------- gros œuvre ----------
-const GO_P = [["cim","Ciment 42,5 (sac 50 kg)",11.5],["sab","Sable (m³)",10.6],["grav","Gravier 5/25 (m³)",32],["eau","Eau (m³)",2],
+const GO_P = [["cim","Ciment CEM 42,5 ou 32,5 (sac 50 kg)",11.5],["sab","Sable (m³)",10.6],["grav","Gravier 5/25 (m³)",32],["eau","Eau (m³)",2],
   ["mat","Matériel béton : bétonnière, vibreur, cure (par m³)",10],["aci","Fer HA (kg)",1.4],["fil","Fil de ligature (kg)",3],
   ["pla","Coffrage : planches / contreplaqué (m²)",6],["div","Coffrage : étais, pointes, huile (m²)",3],["agg","Sable + gravier, béton de propreté (m³)",32],
   ["blo","Bloc creux 15 × 20 × 40 (pièce)",0.9],["sfin","Sable fin d'enduit (m³)",10.6],
@@ -949,11 +950,11 @@ function renderDoc() {
       .concat([tr([`Volume à commander (+${fx(num(b.pertes))} % de pertes)`,"","","",`${f2(k.vc)} m³`],[0,0,0,0,1],"st")]), [0,0,0,0,1]));
 
     body += sec(`Matériaux — béton ${b.mpa} MPa (dosage ${k.dos} kg/m³)`, tbl(["Matériau","Dosage par m³","Calcul","Quantité à prévoir"], [
-      tr(["Ciment CEM 42,5 (sac 50 kg)", k.dos+" kg", `${k.dos} × ${fx(k.vc)} = ${fx(Math.round(k.cimKg),0)} kg`, `<b>${k.sacs} sacs</b>`],[0,0,0,1]),
+      tr(["Ciment CEM " + (b.cimType || "42,5") + " (sac 50 kg)", k.dos+" kg", `${k.dos} × ${fx(k.vc)} = ${fx(Math.round(k.cimKg),0)} kg`, `<b>${k.sacs} sacs</b>`],[0,0,0,1]),
       tr(["Sable (≈ 1,6 t/m³)", "0,40 m³", `${fx(k.sabM3)} m³ × 1,6 = ${fx(k.sabT,1)} t`, `<b>${fx(k.sabQ,1)} tonnes (${fx(Math.ceil(k.sabM3*2)/2,1)} m³)</b>`],[0,0,0,1]),
       tr(["Caillasse 5/25 (≈ 1,5 t/m³)", "0,80 m³", `${fx(k.caiM3)} m³ × 1,5 = ${fx(k.caiT,1)} t`, `<b>${fx(k.caiQ,1)} tonnes (${fx(Math.ceil(k.caiM3*2)/2,1)} m³)</b>`],[0,0,0,1]),
       tr(["Eau", "≈ "+k.eauL+" L", `${k.eauL} × ${fx(k.vc)} = ${fx(Math.round(k.eau),0)} L`, `<b>≈ ${fx(Math.ceil(k.eau/100)*100,0)} L</b>`],[0,0,0,1])
-    ], [0,0,0,1]) ) + `<p class="note">Ciment 42,5 ${b.mpa==="35"?"obligatoire pour 35 MPa":"recommandé"} ; eau dosée sans excès (E/C ≤ 0,45). Arroser le béton pendant 7 jours.</p>`;
+    ], [0,0,0,1]) ) + `<p class="note">${(b.cimType || "42,5") === "32,5" ? (b.mpa==="35" ? "Attention : pour 35 MPa, le ciment CEM 42,5 est recommandé ; le CEM 32,5 convient pour 25 MPa" : "Ciment CEM 32,5, adapté pour un béton de 25 MPa") : (b.mpa==="35" ? "Ciment CEM 42,5 obligatoire pour 35 MPa" : "Ciment CEM 42,5")} ; eau dosée sans excès (E/C ≤ 0,45). Arroser le béton pendant 7 jours.</p>`;
 
     let rows = [], st = 0;
     const add = (d, base, q, amt) => { st += amt; rows.push(tr([esc(d), esc(base), esc(q), `<b>${money(amt)}</b>`],[0,0,0,1])); };
@@ -976,7 +977,7 @@ function renderDoc() {
       rows = []; st = 0;
       const addM = (d, pu, q, amt) => { st += amt; rows.push(tr([esc(d), esc(pu), esc(q), `<b>${money(amt)}</b>`],[0,0,0,1])); };
       if (b.fCiment) {
-        addM("Ciment CEM 42,5 (sac 50 kg)", fx(num(b.prixCiment))+" "+c.cur+" / sac", k.sacs+" sacs", k.sacs*num(b.prixCiment));
+        addM("Ciment CEM " + (b.cimType || "42,5") + " (sac 50 kg)", fx(num(b.prixCiment))+" "+c.cur+" / sac", k.sacs+" sacs", k.sacs*num(b.prixCiment));
         if (num(b.trCiment)) addM("Transport du ciment", "Forfait", "1 voyage", num(b.trCiment));
       }
       if (b.fAgg) {
@@ -1085,7 +1086,7 @@ function blItems() {
   if (b.coulage === "pret") { it.push([`Béton prêt à l'emploi B${k.dos}`, fx(k.vc), "m³"]); it.push(["Rotations de camion toupie", String(k.toupies), "voyage"]); }
   else {
     it.push([`Béton coulé sur place (dosage ${k.dos} kg/m³)`, fx(k.vc), "m³"]);
-    if (b.fCiment) it.push(["Ciment CEM 42,5 (sac 50 kg)", String(k.sacs), "sac"]);
+    if (b.fCiment) it.push(["Ciment CEM " + (b.cimType || "42,5") + " (sac 50 kg)", String(k.sacs), "sac"]);
     if (b.fAgg) { it.push(["Sable", fx(k.sabQ,1), "tonne"]); it.push(["Caillasse 5/25", fx(k.caiQ,1), "tonne"]); }
   }
   return it;
