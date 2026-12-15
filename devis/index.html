@@ -38,7 +38,7 @@ button,input,select,textarea{font:inherit;color:inherit}
 <header class="top">
   <div class="row">
     <img id="topLogo" alt="Logo Sofao">
-    <h1>Sofao — Devis, factures, livraisons<small><span id="ver">Version 2.0</span> · marche sans internet · Imprimer / PDF → « Enregistrer en PDF »</small></h1>
+    <h1>Sofao — Devis, factures, livraisons<small><span id="ver">Version 2.1</span> · marche sans internet · Imprimer / PDF → « Enregistrer en PDF »</small></h1>
     <span id="status"></span>
     <button class="btn ghost" id="btnNew" type="button">Nouveau</button>
     <button class="btn ghost" id="btnSave" type="button">Enregistrer</button>
@@ -109,6 +109,8 @@ input:focus,select:focus,textarea:focus{outline:2px solid rgba(242,140,40,.45);b
     <h2>Client et document</h2>
     <div class="doctypes" role="radiogroup" aria-label="Type de document">
       <button type="button" class="dt" data-t="DEVIS">Devis</button>
+      <button type="button" class="dt" data-t="CONTRAT">Contrat</button>
+      <button type="button" class="dt" data-t="PLANNING">Planning</button>
       <button type="button" class="dt" data-t="FACTURE">Facture</button>
       <button type="button" class="dt" data-t="LIVRAISON">Bon de livraison</button>
       <button type="button" class="dt" data-t="RECU">Reçu de paiement</button>
@@ -252,6 +254,46 @@ input:focus,select:focus,textarea:focus{outline:2px solid rgba(242,140,40,.45);b
     </div>
   </section>
 
+  <section class="card" id="formCtr">
+    <h2>Contrat (à préparer une fois le devis accepté)</h2>
+    <p class="hint2" id="ctrKind"></p>
+    <div class="grid">
+      <label class="f">Commanditaire représenté par<input data-k="rep" placeholder="Nom et qualité"></label>
+      <label class="f">Adresse du commanditaire<input data-k="adr" placeholder="Avenue, quartier, commune"></label>
+      <label class="f">Sofao représentée par<input data-k="sofaoRep" placeholder="Nom et qualité (ex. le gérant)"></label>
+      <label class="f">Projet (cadre du contrat)<input data-k="projet" placeholder="Ex. construction d'un immeuble R+3"></label>
+      <label class="f">Lieu de signature<input data-k="lieu"></label>
+    </div>
+    <div class="grid" id="ctrExe" style="margin-top:10px">
+      <label class="f">Avance de démarrage (%)<input data-k="avance" type="number" min="0" max="100" step="5"></label>
+      <label class="f">Retenue de garantie (%)<input data-k="retenue" type="number" min="0" max="30" step="1"></label>
+      <label class="f">Garantie (mois)<input data-k="garantie" type="number" min="0" step="1"></label>
+      <label class="f">Pénalité de retard (‰ par jour)<input data-k="penal" type="number" min="0" step="0.5"></label>
+      <label class="f">Avance au-delà de laquelle une caution est exigée (vide = sans)<input data-k="seuil" type="number" min="0" step="100"></label>
+      <label class="f">Banque<input data-k="banque"></label>
+      <label class="f">N° de compte<input data-k="compte" placeholder="à compléter"></label>
+    </div>
+    <div class="grid" id="ctrCons" style="margin-top:10px">
+      <label class="f">Paiement à la signature (%)<input data-k="p1" type="number" min="0" max="100" step="5"></label>
+      <label class="f">Paiement intermédiaire (%)<input data-k="p2" type="number" min="0" max="100" step="5"></label>
+      <label class="f">Paiement à la livraison (%)<input data-k="p3" type="number" min="0" max="100" step="5"></label>
+    </div>
+  </section>
+
+  <section class="card" id="formPlan">
+    <h2>Planning d'exécution</h2>
+    <div class="grid">
+      <label class="f">Date de début des travaux<input id="plStart" type="date"></label>
+    </div>
+    <div class="addbar" style="align-items:center">
+      <button class="add" type="button" id="plGen">Recalculer depuis le devis</button>
+      <label class="chk" id="plFinBox" style="min-height:auto"><input type="checkbox" id="plFin"> Inclure le second œuvre et les finitions</label>
+    </div>
+    <p class="hint2">Durées en jours ouvrables (lundi à samedi). Cochez « en même temps » pour qu'une tâche démarre avec la précédente.</p>
+    <div class="scroll"><table class="ed golines"><thead><tr><th style="width:55%">Phase / tâche</th><th>Durée (j)</th><th>En même temps</th><th></th></tr></thead><tbody id="plRows"></tbody></table></div>
+    <div class="addbar"><button class="mini" type="button" id="plAddT">+ Tâche</button><button class="mini" type="button" id="plAddG">+ Phase</button></div>
+  </section>
+
   <section class="card">
     <h2>Conditions et remarques</h2>
     <label class="f"><textarea data-m="notes" style="min-height:80px"></textarea></label>
@@ -318,6 +360,10 @@ input:focus,select:focus,textarea:focus{outline:2px solid rgba(242,140,40,.45);b
 #doc .rc{background:#fff;border:1px solid var(--line);padding:14px 16px;font-size:13.5px;line-height:2}
 #doc .rc b{color:var(--navy)}
 #doc .rc .big{font-size:20px;color:var(--navy);font-weight:800}
+#doc .art{background:#fff;border:1px solid var(--line);padding:14px 18px;font-size:12px;line-height:1.55;text-align:justify}
+#doc .art p{margin:0 0 6px}#doc .art h5{margin:12px 0 4px;font-size:12.5px;color:var(--navy);border-bottom:2px solid var(--pale);padding-bottom:2px}
+#doc .gt td{padding:3px 8px;font-size:11px}#doc .gt .gc{position:relative;min-width:150px}
+#doc .gb{position:absolute;top:5px;height:9px;background:var(--or);border-radius:3px}#doc .gb.gg{background:var(--navy);height:7px;top:6px}
 #doc .ft{background:var(--navy);color:#d7dcec;text-align:center;font-size:10.5px;padding:10px;margin-top:14px;border-top:5px solid var(--or);line-height:1.6}
 @media(max-width:600px){#doc .hd{flex-direction:column;align-items:flex-start}#doc .bd,#doc .hd{padding-left:12px;padding-right:12px}#doc .docscroll{overflow-x:auto}}
 @media print{
@@ -654,7 +700,7 @@ function goDoc(c, sec) {
     return tbl(["N°","Désignation","Unité","Quantité","P.U.","Montant"], rows, [0,0,0,1,1,1]);
   };
   const t = c.type || "DEVIS";
-  if (t !== "DEVIS") {
+  if (t === "FACTURE" || t === "LIVRAISON" || t === "RECU") {
     const fac = String(S.g.fac ?? 0);
     if (fac === "sv") {
       const base = K.A, sv = base*K.f("sv"), ct = base*K.f("ct"), imp = (sv+ct)*K.f("imp"), tva = (sv+ct+imp)*K.f("tva");
@@ -778,6 +824,193 @@ function foDoc(c, sec) {
   return {body, total: K.TTC, label: "TOTAL TTC"};
 }
 
+// ---------- planning d'exécution ----------
+const PG = n => ({g: true, n}), PT = (n, d, par) => ({n, d, par: !!par});
+function planTasks(mode, fin) {
+  const T = [];
+  if (mode === "go") {
+    T.push(PG("TRAVAUX PRÉLIMINAIRES"), PT("Installation du chantier", 3), PT("Préparation et nettoyage du terrain", 2), PT("Implantation de l'ouvrage", 1));
+    (S.g ? S.g.levels : []).forEach((L, i) => {
+      const nm = String(L.name || "Niveau").split(" (")[0], d = String(L.name || "").toLowerCase();
+      if (i === 0 && /infra|fondation/.test(d)) {
+        T.push(PG("FONDATIONS ET DALLE RDC"), PT("Terrassement (fouilles des fondations)", 7), PT("Béton de propreté", 1), PT("Façonnage et pose des armatures des fondations", 5),
+          PT("Coffrage et coulage des semelles", 2), PT("Armatures et coffrage des longrines", 4), PT("Coulage des longrines", 1), PT("Décoffrage des longrines (après 5 jours)", 5),
+          PT("Remblai et compactage", 4), PT("Armatures et coffrage de la dalle RDC", 4), PT("Coulage de la dalle RDC", 1));
+      } else {
+        T.push(PG(nm.toUpperCase()), PT("Armatures et coffrage des colonnes", 4), PT("Coulage des colonnes", 1), PT("Décoffrage des colonnes (après 5 jours)", 5),
+          PT("Maçonnerie de blocs", 10), PT("Armatures et coffrage des poutres", 4), PT("Armatures et coffrage de la dalle", 5),
+          PT("Gaines électriques et attentes de plomberie", 2, true), PT("Coulage des poutres et de la dalle", 1), PT("Décoffrage de la dalle", 7), PT("Enduits (crépissage)", 8, true));
+      }
+    });
+    if (fin) T.push(PG("SECOND ŒUVRE ET FINITIONS"), PT("Menuiserie : portes, fenêtres, impostes, anti-vol, garde-fous", 15), PT("Électricité : tubages, points lumineux, prises, coffret", 12, true),
+      PT("Plomberie et appareils sanitaires", 12, true), PT("Fosse septique", 10, true), PT("Revêtements : carreaux, plafonnage, masticage", 20), PT("Peinture intérieure et extérieure", 12),
+      PT("Nettoyage et réception provisoire", 2));
+    else T.push(PG("FIN DU GROS ŒUVRE"), PT("Nettoyage et réception des travaux", 2));
+  } else if (mode === "beton") {
+    const pret = S.b && S.b.coulage === "pret";
+    T.push(PG("PRÉPARATION"), PT("Visite technique et étude du chantier", 1), PT("Approvisionnement des matériaux", 2),
+      PT(pret ? "Installation de la pompe et accès des toupies" : "Montage de l'échafaudage et installation de la machine", 1),
+      PG("COULAGE"), PT(pret ? "Livraison par toupies et pompage du béton" : "Coulage du béton", 1), PT("Cure du béton (arrosage)", 7), PT("Repli du matériel", 1, true));
+  } else if (mode === "for") {
+    const n = Math.min(10, Math.max(1, num(S.fo && S.fo.n) || 1));
+    T.push(PG("INSTALLATION"), PT("Mobilisation du matériel de forage", 5), PT("Étude géophysique et implantation", 2));
+    for (let k = 1; k <= n; k++) T.push(PG(n > 1 ? "FORAGE " + k : "FORAGE"), PT("Foration", 4), PT("Équipement (tubage, crépines, gravier)", 1), PT("Développement et essais de pompage", 2), PT("Superstructure et pompe", 4));
+    T.push(PG("RÉCEPTION"), PT("Analyses de l'eau", 7), PT("Repli du matériel", 2, true), PT("Réception des travaux", 1));
+  } else if (mode === "tech") {
+    T.push(PG("ÉTUDES"), PT("Visite du site et relevés", 2), PT("Modélisation et dimensionnement", 7), PT("Notes de calcul", 5), PT("Plans d'exécution", 7), PT("Remise du dossier et assistance", 1));
+  } else if (mode === "lic") {
+    T.push(PG("MISE EN SERVICE"), PT("Installation et activation", 1), PT("Formation à l'utilisation", 2));
+  } else {
+    T.push(PG("LIVRAISON"), PT("Préparation de la commande", 1), PT("Livraison sur chantier", 1));
+  }
+  return T;
+}
+function planEnsure(force) {
+  if (!S.pl || force || S.pl.mode !== S.mode) {
+    const start = (S.pl && S.pl.start) || (() => { const d = new Date(); d.setDate(d.getDate() + 10); return localISO(d); })();
+    const fin = S.pl ? !!S.pl.fin : false;
+    S.pl = {mode: S.mode, start, fin, tasks: planTasks(S.mode, fin)};
+  }
+  return S.pl;
+}
+const isWork = d => d.getDay() !== 0;
+const nextWork = d => { d = new Date(d); while (!isWork(d)) d.setDate(d.getDate() + 1); return d; };
+const plusWD = (d, n) => { d = new Date(d); let k = 0; while (k < n) { d.setDate(d.getDate() + 1); if (isWork(d)) k++; } return d; };
+function planCalc() {
+  const P = planEnsure(), s0 = nextWork(new Date((P.start || localISO(new Date())) + "T12:00:00"));
+  let pS = null, pE = null, first = null, last = null, wd = 0;
+  const rows = P.tasks.map(t => ({...t}));
+  rows.forEach(r => {
+    if (r.g) return;
+    const d = Math.max(1, Math.round(num(r.d)) || 1);
+    const s = r.par && pS ? pS : (pE ? plusWD(pE, 1) : s0);
+    const e = plusWD(s, d - 1);
+    r.s = s; r.e = e; r.dd = d;
+    pS = s; pE = r.par && pE && pE > e ? pE : e;
+    if (!first || s < first) first = s; if (!last || e > last) last = e;
+  });
+  let g = null;
+  rows.forEach(r => { if (r.g) { g = r; return; } if (g) { if (!g.s || r.s < g.s) g.s = r.s; if (!g.e || r.e > g.e) g.e = r.e; } });
+  if (first) { for (let d = new Date(first); d <= last; d.setDate(d.getDate() + 1)) if (isWork(d)) wd++; }
+  const cal = first ? Math.round((last - first) / 864e5) + 1 : 0;
+  return {rows, first, last, wd, cal};
+}
+const frD = d => d ? frDate(localISO(d)) : "—";
+function planHTML() {
+  const K = planCalc(); if (!K.first) return "";
+  const span = (K.last - K.first) / 864e5 + 1, pos = d => ((d - K.first) / 864e5) / span * 100;
+  let n = 0, gi = 0;
+  const rows = K.rows.map(r => {
+    if (!r.s) return "";
+    const left = pos(r.s), w = Math.max(0.8, ((r.e - r.s) / 864e5 + 1) / span * 100);
+    if (r.g) { gi++; n = 0; return `<tr class="st"><td>${gi}</td><td><b>${esc(r.n)}</b></td><td class="r"></td><td>${frD(r.s)}</td><td>${frD(r.e)}</td><td class="gc"><span class="gb gg" style="left:${left}%;width:${w}%"></span></td></tr>`; }
+    n++; return `<tr><td>${gi}.${n}</td><td>${esc(r.n)}</td><td class="r">${r.dd} j</td><td>${frD(r.s)}</td><td>${frD(r.e)}</td><td class="gc"><span class="gb" style="left:${left}%;width:${w}%"></span></td></tr>`;
+  }).join("");
+  return `<div class="who"><span><b>Début :</b> ${frD(K.first)}</span><span><b>Fin prévue :</b> ${frD(K.last)}</span><span><b>Délai :</b> ${K.cal} jours calendaires (${K.wd} jours ouvrables)</span></div>
+    <div class="sec"><h4>Planning d'exécution — diagramme de Gantt</h4><table class="gt"><thead><tr><th>N°</th><th>Phase / tâche</th><th class="r">Durée</th><th>Début</th><th>Fin</th><th style="width:34%">${frD(K.first)} → ${frD(K.last)}</th></tr></thead><tbody>${rows}</tbody></table></div>
+    <p class="note">Durées en jours ouvrables (lundi à samedi), hors intempéries et retards d'approvisionnement du fait du commanditaire.</p>`;
+}
+function renderPL() {
+  const P = planEnsure();
+  $("#plStart").value = P.start || "";
+  $("#plFin").checked = !!P.fin;
+  $("#plFinBox").classList.toggle("hide", S.mode !== "go");
+  $("#plRows").innerHTML = P.tasks.map((t, i) => t.g
+    ? `<tr><td><input data-pli="${i}" data-plk="n" value="${esc(t.n)}" style="font-weight:700;color:var(--navy)"></td><td></td><td></td><td><button class="rm" type="button" data-pldel="${i}" aria-label="Supprimer">×</button></td></tr>`
+    : `<tr><td><input data-pli="${i}" data-plk="n" value="${esc(t.n)}"></td><td><input data-pli="${i}" data-plk="d" type="number" min="1" step="1" value="${esc(t.d)}"></td>
+       <td style="text-align:center"><input data-pli="${i}" data-plk="par" type="checkbox"${t.par ? " checked" : ""} style="width:20px;height:20px;accent-color:var(--or)"></td>
+       <td><button class="rm" type="button" data-pldel="${i}" aria-label="Supprimer">×</button></td></tr>`).join("");
+}
+document.addEventListener("input", e => {
+  const t = e.target, d = t.dataset;
+  if (t.id === "plStart") { planEnsure().start = t.value; }
+  else if (d.plk) { const x = planEnsure().tasks[+d.pli]; x[d.plk] = d.plk === "par" ? t.checked : t.value; }
+  else if (d.k && t.closest("#formCtr")) { S.ctr[d.k] = t.value; }
+  else return;
+  save(); renderDoc();
+});
+$("#plFin").addEventListener("change", e => { planEnsure().fin = e.target.checked; planEnsure(true); save(); renderPL(); renderDoc(); });
+$("#plGen").addEventListener("click", () => { planEnsure(true); save(); renderPL(); renderDoc(); $("#status").textContent = "Planning recalculé depuis le devis."; });
+$("#plRows").addEventListener("click", e => { const i = e.target.dataset.pldel; if (i === undefined) return; planEnsure().tasks.splice(+i, 1); save(); renderPL(); renderDoc(); });
+$("#plAddT").addEventListener("click", () => { planEnsure().tasks.push(PT("Nouvelle tâche", 1)); save(); renderPL(); renderDoc(); });
+$("#plAddG").addEventListener("click", () => { planEnsure().tasks.push(PG("NOUVELLE PHASE")); save(); renderPL(); renderDoc(); });
+
+// ---------- contrat ----------
+const CTR_DEF = {rep:"", adr:"", sofaoRep:"", projet:"", lieu:"Kinshasa", avance:20, retenue:10, garantie:12, penal:1, seuil:"", banque:"Equity BCDC", compte:"", p1:10, p2:50, p3:40};
+function renderCtr() {
+  S.ctr = Object.assign({}, CTR_DEF, S.ctr || {});
+  $$("#formCtr [data-k]").forEach(el => el.value = S.ctr[el.dataset.k] ?? "");
+  const cons = S.mode === "tech";
+  $("#ctrExe").classList.toggle("hide", cons);
+  $("#ctrCons").classList.toggle("hide", !cons);
+  $("#ctrKind").textContent = cons ? "Contrat de prestation de services de consultant en études de génie civil (prestation technique)." : "Contrat d'exécution de travaux de construction. Le montant, l'objet, le délai et les annexes (devis et planning) se remplissent seuls.";
+}
+function ctrHTML(c, m, total, devisBody, devisTot) {
+  const k = Object.assign({}, CTR_DEF, S.ctr || {}), V = (x, ph) => String(x ?? "").trim() ? esc(x) : (ph || "………………………………");
+  const K = planCalc(), objet = esc(String(m.title || "").replace(/^\s*devis\s*[—–-]?\s*/i, "") || "travaux") + (m.subtitle ? " — " + esc(m.subtitle) : "");
+  const lettres = esc(enLettres(total)), mt = money(total), ref = V(c.ref || c.num);
+  const P = (...a) => a.map(x => `<p>${x}</p>`).join(""), A = (n, t, body) => `<h5>Article ${n} : ${t}</h5>${body}`;
+  const sofao = `la société <b>SOFAO SARLU</b> (nom commercial Sofao-rdc), RCCM KNG/RCCM/23-B-016665, ID. NAT. 01-F4300-N44781Z, N° impôt A2326457J, dont le siège est situé avenue de la Paix n° 20, local 1, 1er étage, quartier Bon-Vent, commune de Lingwala, Kinshasa (RDC), représentée par ${V(k.sofaoRep)}`;
+  let h = "";
+  if (S.mode === "tech") {
+    const amt = p => money(total * num(p) / 100);
+    h = P(`<b>ENTRE :</b> le Client, ${V(c.client)}, ${V(k.adr || c.site)}, téléphone : ${V(c.phone)}, représenté par ${V(k.rep)},`,
+      `<b>ET :</b> le Consultant, ${sofao}, spécialité : ingénierie en génie civil, téléphone : +243 999 800 393, e-mail : contact@sofaordc.com.`)
+      + A(1, "Objet du contrat", P(`Le présent contrat a pour objet la réalisation des études techniques relatives au projet : ${V(k.projet, objet)}${c.site ? ", situé " + esc(c.site) : ""}.`,
+        `Les prestations comprennent : ${((m.lines || []).filter(r => String(r[0]).trim()).map(r => esc(r[0])).join(", ")) || "études préliminaires, dimensionnement, modélisation, notes de calcul, plans d'exécution, assistance technique"}, telles que détaillées dans le devis n° ${ref} annexé.`))
+      + A(2, "Durée", P(`Durée : ${K.cal || "……"} jours calendaires à compter du ${frD(K.first)}, selon le planning annexé.`))
+      + A(3, "Obligations du consultant", P("Réaliser les études selon les normes en vigueur, respecter les délais, assurer la qualité et la confidentialité."))
+      + A(4, "Obligations du client", P("Fournir les informations nécessaires et régler les honoraires."))
+      + A(5, "Honoraires", P(`Montant : <b>${mt}</b> (${lettres}).`, `Paiement : ${fx(num(k.p1))} % à la signature (${amt(k.p1)}), ${fx(num(k.p2))} % en cours d'études (${amt(k.p2)}), ${fx(num(k.p3))} % à la livraison du dossier (${amt(k.p3)}).`))
+      + A(6, "Responsabilité", P("Le Consultant est responsable de la qualité des études, mais pas de l'exécution des travaux ni des données erronées fournies par le Client."))
+      + A(7, "Modifications", P("Toute modification fera l'objet d'un avenant."))
+      + A(8, "Résiliation", P("Résiliation possible en cas de manquement de l'une des parties à ses obligations."))
+      + A(9, "Litiges", P("Règlement à l'amiable ou, à défaut, par les juridictions compétentes."))
+      + A(10, "Dispositions finales", P(`Fait à ${V(k.lieu)}, le ${frDate(c.date)}, en deux exemplaires originaux.`));
+  } else {
+    const avc = num(k.avance), seuil = num(k.seuil);
+    const payGo = S.mode === "go" ? P("Les travaux sont payés par situations, à l'achèvement de chaque niveau, selon l'échéancier de facturation du devis estimatif annexé ; la surveillance et le contrôle des travaux font l'objet d'une facture séparée.") : "";
+    h = P(`Entre, d'une part, <b>${V(c.client)}</b>, ${V(k.adr || c.site, "adresse : ………………………")}, représenté(e) par ${V(k.rep)},`, `dénommé(e) ci-après « <b>le commanditaire</b> »,`,
+        `Et, d'autre part, ${sofao},`, `dénommée ci-après « <b>l'opérateur</b> »,`, `<b>IL EST CONVENU ET ARRÊTÉ CE QUI SUIT.</b>`)
+      + A(1, "Cadre du présent contrat", P(`Le présent contrat est réalisé dans le cadre du projet ${V(k.projet, objet)}${c.site ? ", situé " + esc(c.site) : ""}, initié par ${V(c.client)}.`, "Le présent contrat définit les règles du marché et fixe les responsabilités réciproques des deux parties."))
+      + A(2, "Objet du contrat", P(`Le présent contrat a pour objet l'exécution des travaux suivants : <b>${objet}</b>, tels que décrits dans le devis estimatif n° ${ref} annexé au présent contrat (annexe 1).`))
+      + A(3, "Pièces de référence", P("Les pièces ci-après désignées sont considérées comme pièces de référence et contractuelles du présent marché :", `• le présent contrat ;<br>• le bordereau des prix unitaires et le devis estimatif n° ${ref} (annexe 1) ;<br>• le planning d'exécution des travaux (annexe 2) ;<br>• les pièces graphiques (plans, profils, etc.) ;<br>• les prescriptions techniques.`))
+      + A(4, "Limite des projets et prestations demandés", P("L'opérateur limitera ses prestations aux travaux définis à l'article 2 et aux prescriptions techniques. Toutefois, il pourra faire des recommandations ou des propositions sur les différents ouvrages ou parties d'ouvrage.",
+        "La qualité des matériaux et leur mise en œuvre doivent obéir aux normes techniques en vigueur de la construction. Les documents de référence relatifs à ces normes sont supposés connus de l'opérateur.",
+        "L'opérateur s'engage à mettre en œuvre tous les moyens techniques, matériels et humains nécessaires à l'exécution parfaite et complète des travaux suivant les règles de l'art."))
+      + A(5, "Plan d'exécution – études techniques", P("Les plans et les prescriptions techniques se complètent réciproquement, sans que l'opérateur puisse faire état, après signature du présent contrat, d'une discordance éventuelle qu'il n'aurait pas signalée en temps utile.",
+        "L'opérateur est tenu de vérifier les cotes des dessins et plans avant toute exécution et de signaler au commanditaire les erreurs qui pourraient être constatées. Les conséquences matérielles des erreurs ou de la non-concordance sont à la charge de l'opérateur, sans entraîner pour autant de modification du prix du marché.",
+        "La remise à l'opérateur des notes de calcul n'atténue en rien sa responsabilité. Il est donc tenu de les vérifier et d'apporter ses remarques. À partir des documents remis, l'opérateur est tenu d'établir tous les plans d'exécution et de détails nécessaires ; les plans de détails et de réservations sont exclusivement l'affaire de l'opérateur.",
+        "Tout plan n'ayant pas reçu l'approbation du commanditaire ou de son représentant sera considéré comme nul et sans valeur. Le commanditaire ou son délégué pourra purement et simplement refuser l'ouvrage correspondant ou exiger sa démolition."))
+      + A(6, "Terrain et plan de masse", P("L'opérateur reconnaît, par la signature du présent contrat, avoir une parfaite connaissance du terrain sur lequel les travaux doivent être exécutés et de tous les éléments locaux en relation avec l'exécution des travaux définis à l'article 2, connaissance appuyée par une visite du site ; et avoir eu connaissance du plan de masse et de tous les plans et documents nécessaires à la réalisation de ces travaux."))
+      + A(7, "Carnet et documents de chantier", P("L'opérateur est tenu d'ouvrir un carnet de chantier sur lequel seront consignés, à chaque visite de chantier et au moins chaque semaine : les approvisionnements en matériaux et matériels ; les travaux effectués et les quantités de matériaux mis en œuvre ; les observations et recommandations du commanditaire ou de son représentant et du contrôleur des travaux.",
+        "Le carnet de chantier comptera une page originale et une copie détachable. Il sera présenté chaque fois que le commanditaire, son délégué ou le contrôleur des travaux en feront la demande, et remis au commanditaire en fin de travaux. Un exemplaire des documents contractuels sera laissé sur le chantier."))
+      + A(8, "Organisation et police de chantier", P("L'opérateur assurera, sous sa responsabilité, la bonne tenue, l'ordre, l'hygiène, la surveillance et la sécurité de son personnel sur le chantier et ses abords, conformément aux lois et règlements en vigueur. Il est responsable de la conduite de son personnel, ainsi que des fraudes ou malfaçons qui seraient commises par ses agents et ouvriers dans la fourniture, la qualité et l'emploi des matériaux."))
+      + A(9, "Dossier des ouvrages exécutés", P("En fin de chantier, au moment de la remise des ouvrages, l'opérateur fournira au commanditaire deux exemplaires et l'original du dossier des ouvrages exécutés, permettant de comprendre les ouvrages tels qu'ils ont été réalisés, d'en assurer l'entretien et d'éviter toute détérioration lors de travaux ultérieurs."))
+      + A(10, "Dégâts", P("Avant la réception de l'ouvrage, l'opérateur ne sera pas tenu pour responsable des dégâts causés par une catastrophe naturelle ou un cas de force majeure (émeutes, insurrections). Toutefois, une négligence ou un manque de respect des normes de sécurité peut favoriser ou aggraver des dégâts ; dans ce cas, un état des lieux sera fait et les responsabilités situées. L'opérateur sera payé sur la base des quantités de travaux réellement mises en place."))
+      + A(11, "Délais d'exécution et pénalités de retard", P(`Le délai d'exécution des travaux prévus au présent contrat est fixé à <b>${K.cal || "……"} jours calendaires</b> (${K.wd || "……"} jours ouvrables), conformément au planning d'exécution (annexe 2). Le délai débute 10 jours après la signature du présent contrat.`,
+        `En cas de dépassement du délai, il sera appliqué de plein droit, sur simple constatation de la date d'achèvement et sans mise en demeure préalable, une pénalité de ${fx(num(k.penal))}/1000 du montant du contrat par jour de retard, retenue sur les sommes dues à l'opérateur.`,
+        "Les empêchements résultant de la force majeure peuvent être invoqués par l'opérateur avant l'expiration des délais contractuels, à charge pour lui d'en apporter la preuve. Sont considérés comme force majeure les événements indépendants de la volonté de l'opérateur occasionnant un arrêt ou un ralentissement des travaux."))
+      + A(12, "Contrôle des travaux", P("Le contrôle des travaux sera assuré par le commanditaire ou par le prestataire engagé pour le contrôle des travaux, qui veillera au respect par l'opérateur des prescriptions et normes techniques au cours de l'exécution et à l'achèvement des travaux."))
+      + A(13, "Réception des travaux", P("<b>13.1 Réception des parties d'ouvrage.</b> En cours d'exécution, certaines parties d'ouvrage (fouilles, fondations ou toute autre partie jugée vitale) donneront lieu à une réception, en présence de l'opérateur, du commanditaire ou de son délégué, et éventuellement du contrôleur, avec un procès-verbal de réception intermédiaire.",
+        "<b>13.2 Réception provisoire.</b> À l'achèvement total des travaux et après mise en état de réception (nettoyage et évacuation du chantier), la réception provisoire sera prononcée et fera l'objet d'un procès-verbal. L'opérateur sollicitera la réception provisoire par écrit au moins 30 jours à l'avance. La période de garantie débute à la date de la réception provisoire.",
+        `<b>13.3 Réception définitive.</b> Elle interviendra à l'issue de la garantie fixée à ${fx(num(k.garantie))} mois à compter de la réception provisoire, l'opérateur ayant levé entre-temps les réserves émises. Elle fera l'objet d'un procès-verbal et permettra la libération de la retenue de garantie.`))
+      + A(14, "Modalités financières", P(`Le montant du contrat est arrêté à la somme de <b>${mt}</b> (${lettres}), conformément aux prix unitaires fermes et non révisables du devis estimatif n° ${ref}.`,
+        `Le paiement des travaux sera assuré par ${V(c.client)}, par virement bancaire, chèque ou Mobile Money, sur le compte de l'opérateur : banque ${V(k.banque)} — intitulé du compte : SOFAO SARLU — n° de compte ${V(k.compte)}.`) + payGo
+        + (avc ? P(`Une avance de démarrage de ${fx(avc)} % du montant du marché, soit ${money(total * avc / 100)}, pourra être versée sur demande de l'opérateur lorsque la mise en place du chantier est terminée.${seuil ? ` Si le montant de l'avance dépasse ${money(seuil)}, une caution bancaire de 100 % de l'avance est exigée.` : ""} Le remboursement de l'avance se fera au prorata des situations présentées.`) : "")
+        + (num(k.retenue) ? P(`Une retenue de garantie de ${fx(num(k.retenue))} % du montant global du marché, soit ${money(total * num(k.retenue) / 100)}, sera payée après la réception définitive des travaux et la levée des réserves.`) : ""))
+      + A(15, "Résiliation du contrat", P("La défaillance de l'opérateur constatée dans les formes entraînera, de plein droit et sans indemnité, la résiliation du présent contrat. Elle ne pourra être prononcée que pour un manquement grave à une obligation du marché.",
+        "La résiliation pourra notamment être prononcée de plein droit en cas de : tromperie ou malfaçon grave relative à la qualité des matériaux ; manquement aux obligations du présent contrat ; retard de plus de 30 jours par rapport au planning d'exécution si l'opérateur ne prend pas, dans les 10 jours suivant la notification, les mesures nécessaires pour réduire ce retard ; abandon de chantier (absence ou insuffisance notoire du personnel) si les mesures notifiées ne sont pas mises en œuvre dans un délai de 10 jours.",
+        "En cas de résiliation, l'opérateur libérera le chantier dans les 8 jours suivant la réception de la lettre de notification. Les travaux exécutés seront constatés contradictoirement et réglés sur la base des prix du devis, déduction faite des acomptes déjà versés et des sommes éventuellement dues par l'opérateur."))
+      + A(16, "Modifications du contrat", P("Toute modification du présent contrat donnera lieu à un avenant négocié entre les parties."))
+      + A(17, "Litiges", P("Tout litige lié à l'exécution du présent contrat sera réglé à l'amiable. À défaut, il sera soumis aux juridictions compétentes."))
+      + P(`Fait à ${V(k.lieu)}, le ${frDate(c.date)}, en deux exemplaires originaux.`);
+  }
+  return `<div class="art">${h}</div>
+    <div class="ttl" style="margin-top:18px"><b>Annexe 1 — Devis estimatif n° ${ref}</b></div>${devisBody}${devisTot}
+    <div class="ttl" style="margin-top:18px"><b>Annexe 2 — Planning d'exécution</b></div>${planHTML()}`;
+}
+
 const DOCKEY = "sofao-docs-v1";
 function loadDocs() { try { return JSON.parse(localStorage.getItem(DOCKEY)) || []; } catch(e) { return []; } }
 function nextNum(p) {
@@ -807,7 +1040,7 @@ if (S.m.beton && S.m.beton.subtitle === "Béton dosé · Bétonnière avec monte
 if (!S.m.for) S.m.for = {title: MODE.for.title, subtitle: MODE.for.subtitle, notes: MODE.for.notes, lines: []};
 if (!S.m.go) S.m.go = {title: MODE.go.title, subtitle: MODE.go.subtitle, notes: MODE.go.notes, lines: []};
 S.c = Object.assign({type:"DEVIS", ref:"", paid:"", payMode:"Mobile Money (M-Pesa)", payRef:"", driver:""}, S.c);
-const DT = {DEVIS:{p:"DEV", w:"Devis", n:"N° du devis"}, FACTURE:{p:"FAC", w:"Facture", n:"N° de la facture"},
+const DT = {DEVIS:{p:"DEV", w:"Devis", n:"N° du devis"}, CONTRAT:{p:"CTR", w:"Contrat", n:"N° du contrat"}, PLANNING:{p:"PLN", w:"Planning", n:"N° du planning"}, FACTURE:{p:"FAC", w:"Facture", n:"N° de la facture"},
   LIVRAISON:{p:"BL", w:"Bon de livraison", n:"N° du bon de livraison"}, RECU:{p:"REC", w:"Reçu de paiement", n:"N° du reçu"}};
 const save = () => { try { localStorage.setItem(KEY, JSON.stringify(S)); } catch(e){} };
 
@@ -878,6 +1111,11 @@ function typeUI() {
   $("#pmBox").classList.toggle("hide", t !== "RECU");
   $("#prBox").classList.toggle("hide", t !== "RECU");
   $("#drvBox").classList.toggle("hide", t !== "LIVRAISON");
+  $("#validBox").classList.toggle("hide", t !== "DEVIS" && t !== "FACTURE");
+  $("#formCtr").classList.toggle("hide", t !== "CONTRAT");
+  $("#formPlan").classList.toggle("hide", t !== "CONTRAT" && t !== "PLANNING");
+  if (t === "CONTRAT") renderCtr();
+  if (t === "CONTRAT" || t === "PLANNING") renderPL();
 }
 $$(".dt").forEach(b => b.addEventListener("click", () => {
   const old = S.c.type, t = b.dataset.t; if (old === t) return;
@@ -1041,7 +1279,9 @@ function renderDoc() {
   const payInfo = `<div class="pay"><b>Paiement :</b> Mobile Money (Airtel Money / M-Pesa) +243 906 293 319 · Espèces au siège contre reçu · Virement Equity BCDC (SWIFT BCDCCDKI) — bénéficiaire Sofao-rdc SARLU.</div>`;
   let main = "", sig = "";
   const goSel = S.mode === "go" && S.g ? (String(S.g.fac) === "sv" ? "Surveillance et contrôle des travaux" : ((S.g.levels[+S.g.fac] || {}).name || "")) : "";
-  const subT = S.mode === "go" && t !== "DEVIS" ? "Situation de travaux — " + goSel : m.subtitle;
+  const subT = t === "CONTRAT" ? (S.mode === "tech" ? "Contrat de prestation de services — consultant en études de génie civil" : "Contrat d'exécution de travaux de construction" + (c.client ? " pour le compte de " + c.client : ""))
+    : t === "PLANNING" ? "Planning d'exécution des travaux" + (c.site ? " — " + c.site : "")
+    : S.mode === "go" && t !== "DEVIS" ? "Situation de travaux — " + goSel : m.subtitle;
 
   if (t === "DEVIS") {
     main = `${body}
@@ -1057,6 +1297,13 @@ function renderDoc() {
     <div>${total > 0 && rest <= 0.005 ? '<span class="stamp">PAYÉE</span>' : (paid > 0 ? '<span class="stamp due">PARTIELLEMENT PAYÉE</span>' : "")}</div>
     ${rest > 0.005 ? payInfo : ""}`;
     sig = `<div>Fait à Kinshasa, le ${frDate(c.date)}</div><div><b>Pour SOFAO-RDC SARLU</b><br>Signature et cachet :<div class="z"></div></div>`;
+  } else if (t === "CONTRAT") {
+    main = ctrHTML(c, m, total, body, `<div class="tot"><span>${esc(totLabel)}</span><span>${money(total)}</span></div>`);
+    sig = `<div><b>L'opérateur — SOFAO SARLU</b><br>(précédé de la mention « lu et approuvé »)<div class="z"></div></div>
+      <div><b>Le commanditaire</b><br>(précédé de la mention « lu et approuvé »)<div class="z"></div></div>`;
+  } else if (t === "PLANNING") {
+    main = planHTML();
+    sig = `<div><b>Pour SOFAO-RDC SARLU</b><br>Signature et cachet :<div class="z"></div></div><div><b>Vu et approuvé — Client</b><div class="z"></div></div>`;
   } else if (t === "LIVRAISON") {
     const it = blItems();
     main = `<div class="sec"><h4>Articles livrés</h4><table><thead><tr><th>Désignation</th><th class="r">Quantité</th><th>Unité</th><th>Observations</th></tr></thead><tbody>${
